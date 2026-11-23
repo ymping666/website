@@ -1,5 +1,6 @@
 import {getScenario,textFor,parseScenarioInput,scenarioTest,scenarioComparison} from './scenarios.mjs';
 import {mountEditor} from '../editor.js';
+import {trackLab} from '../practice-analytics.mjs';
 const item=getScenario(document.querySelector('[data-scenario]').dataset.scenario);
 const locale=document.documentElement.lang==='zh-CN'?'zh':'en';
 const t=(en,zh)=>locale==='zh'?zh:en,txt=v=>textFor(v,locale),$=id=>document.getElementById(id);
@@ -134,7 +135,9 @@ let worker=null,active=null,serial=0,timer=null;
 const buttons=['run-experiment','run-all','load-partial','load-reference','restore','undo-load'];
 function busy(value){[...buttons,'restart','confirm-restart'].forEach(id=>$(id).disabled=value);document.querySelectorAll('[data-phase]').forEach(b=>b.disabled=value);$('scenario-code').readOnly=value;$('experiment-input').readOnly=value;$('example-select').disabled=value;$('stop').hidden=!value;document.querySelector('.runtime-bar').classList.toggle('busy',value);}
 function finish(){clearTimeout(timer);timer=null;active=null;busy(false);}
-function fail(message){if(!active)return;$(active.kind==='experiment'?'experiment-result':'test-summary').textContent=message;$('runtime-status').textContent=message;worker?.terminate();worker=null;finish();}
+const runMode=job=>job.kind==='experiment'?'experiment':job.phase===null?'regression':'group';
+const track=(name,job)=>trackLab(window,name,item.id,document.documentElement.lang,runMode(job));
+function fail(message,event='lab_runtime_failure'){if(!active)return;track(event,active);$(active.kind==='experiment'?'experiment-result':'test-summary').textContent=message;$('runtime-status').textContent=message;worker?.terminate();worker=null;finish();}
 function observation(row){const line=row.stdout?.split('\n').filter(s=>s.startsWith('TD_SCENARIO_RESULT=')).at(-1);return line?JSON.parse(line.slice('TD_SCENARIO_RESULT='.length)):null;}
 function showResults(job,rows){
   if(job.kind==='experiment'){
@@ -152,7 +155,7 @@ function showResults(job,rows){
   $('test-summary').textContent=`${passed}/${rows.length} `+t('passed','项通过')+(job.phase===null?'':t(' · group only',' · 仅本分组'));
   $('test-summary').className='regression-summary '+(passed===rows.length?'good-text':'bad-text');
   for(let i=0;i<3;i++){const indices=job.tests.map((test,j)=>test.phase===i?j:-1).filter(j=>j>=0);if(indices.length)state.phasePass[i]=`${indices.filter(j=>rows[j].pass).length}/${indices.length}`;}
-  if(job.phase===null)state.passedCode=passed===rows.length?job.code:null;
+  if(job.phase===null){state.passedCode=passed===rows.length?job.code:null;}
   $('test-results').replaceChildren(...rows.map((row,i)=>{
     const container=element('div','','regression-case'),header=element('div','','test-name');header.append(element('span',row.name),element('span',row.pass?t('PASS','通过'):t('FAIL','失败'),row.pass?'good-text':'bad-text'));container.append(header);
     const detail=element('details');detail.append(element('summary',t('Inspect input, outputs & test','查看输入、输出与测试')));const f=job.fixtures[i];if(f)detail.append(element('pre',JSON.stringify(f.input,null,2)));
@@ -164,17 +167,31 @@ function showResults(job,rows){
 function start(kind,tests,extra={}){
   if(active)return;const code=$('scenario-code').value;
   if(new TextEncoder().encode(code).length>20000){$('runtime-status').textContent=t('Code exceeds 20 KB.','代码超过 20 KB。');return;}
-  active={kind,tests,code,id:++serial,...extra};busy(true);$('runtime-status').textContent=t('Preparing Python… first download can take a moment.','正在准备 Python… 首次下载可能需要一些时间。');
-  timer=setTimeout(()=>fail(t('Python did not load in 90 seconds. Check the connection and retry.','90 秒内未加载 Python，请检查网络后重试。')),90000);
-  if(!worker){worker=new Worker(new URL('../runner.worker.js',import.meta.url));worker.onerror=()=>fail(t('Worker failed. Retry to start a new one.','运行器出错，请重试以重新启动。'));worker.onmessage=event=>{
-    const data=event.data;if(!active||data.requestId!==active.id)return;
-    if(data.type==='loading')$('runtime-status').textContent=t('Downloading Python runtime…','正在下载 Python 运行环境…');
-    if(data.type==='running'){clearTimeout(timer);timer=setTimeout(()=>fail(t('Execution exceeded 15 seconds and was stopped. Edit and retry.','执行超过 15 秒，已停止；可修改后重试。')),15000);$('runtime-status').textContent=t('Running Python locally…','正在本地运行 Python…');}
-    if(data.type==='progress')$('runtime-status').textContent=t('Running locally','本地运行中')+` · ${data.finished}/${data.total}`;
-    if(data.type==='error')fail(t('Runtime error: ','运行器出错：')+data.error);
-    if(data.type==='results'){const job=active;try{showResults(job,data.results);}catch{fail(t('Could not display the result. Retry.','无法展示结果，请重试。'));return;}$('runtime-status').textContent=t('Python ready · all code runs in this browser','Python 已就绪 · 代码均在当前浏览器运行');finish();}
-  };}
-  worker.postMessage({type:'run',requestId:active.id,code,tests});
+  active={kind,tests,code,id:++serial,...extra};track('lab_run',active);busy(true);$('runtime-status').textContent=t('Preparing Python… first download can take a moment.','正在准备 Python… 首次下载可能需要一些时间。');
+  timer=setTimeout(()=>fail(t('Python did not load in 90 seconds. Check the connection and retry.','90 秒内未加载 Python，请检查网络后重试。'),'lab_load_timeout'),90000);
+  try {
+    if(!worker){worker=new Worker(new URL('../runner.worker.js',import.meta.url));worker.onerror=()=>fail(t('Worker failed. Retry to start a new one.','运行器出错，请重试以重新启动。'));worker.onmessage=event=>{
+      const data=event.data;if(!active||data.requestId!==active.id)return;
+      if(data.type==='loading')$('runtime-status').textContent=t('Downloading Python runtime…','正在下载 Python 运行环境…');
+      if(data.type==='running'){clearTimeout(timer);timer=setTimeout(()=>fail(t('Execution exceeded 15 seconds and was stopped. Edit and retry.','执行超过 15 秒，已停止；可修改后重试。'),'lab_execution_timeout'),15000);$('runtime-status').textContent=t('Running Python locally…','正在本地运行 Python…');}
+      if(data.type==='progress')$('runtime-status').textContent=t('Running locally','本地运行中')+` · ${data.finished}/${data.total}`;
+      if(data.type==='error')fail(t('Runtime error: ','运行器出错：')+data.error);
+      if(data.type==='results'){
+        const job=active;
+        try {
+          showResults(job,data.results);
+          track('lab_results',job);
+          if(job.kind==='tests'&&job.phase===null&&data.results.length&&data.results.every(row=>row.pass))track('lab_pass',job);
+        } catch {
+          fail(t('Could not display the result. Retry.','无法展示结果，请重试。'));
+          return;
+        }
+        $('runtime-status').textContent=t('Python ready · all code runs in this browser','Python 已就绪 · 代码均在当前浏览器运行');
+        finish();
+      }
+    };}
+    worker.postMessage({type:'run',requestId:active.id,code,tests});
+  } catch { fail(t('Worker failed. Retry to start a new one.','运行器出错，请重试以重新启动。')); }
 }
 $('run-experiment').addEventListener('click',()=>{let input;try{input=parseInput();}catch(error){$('experiment-result').replaceChildren(element('p',inputError(error),'bad-text'));return;}visualize(input,$('input-visual'));start('experiment',[scenarioComparison(item,input)],{input});});
 function runTests(phase=null){
@@ -186,7 +203,7 @@ function runTests(phase=null){
   start('tests',tests,{phase,fixtures});
 }
 $('run-all').addEventListener('click',()=>runTests());document.querySelectorAll('[data-phase]').forEach(b=>b.addEventListener('click',()=>runTests(Number(b.dataset.phase))));
-$('stop').addEventListener('click',()=>fail(t('Stopped. You can edit and run again.','已停止，可以编辑后重新运行。')));
+$('stop').addEventListener('click',()=>fail(t('Stopped. You can edit and run again.','已停止，可以编辑后重新运行。'),'lab_stop'));
 $('restart').addEventListener('click',()=>{$('restart-confirmation').hidden=false;$('confirm-restart').focus();});
 $('cancel-restart').addEventListener('click',()=>{$('restart-confirmation').hidden=true;$('restart').focus();});
 $('confirm-restart').addEventListener('click',()=>{Object.assign(state,initialState());save();location.reload();});

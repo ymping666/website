@@ -1,5 +1,6 @@
 import {caseVersion,proposal,partial,reference,initialInput,parseExperiment,regressionTests,comparisonTest} from './case.mjs';
 import {mountEditor} from '../editor.js';
+import {trackLab} from '../practice-analytics.mjs';
 const zh=document.documentElement.lang==='zh-CN';
 const t=(en,cn)=>zh?cn:en;
 const $=id=>document.getElementById(id);
@@ -100,8 +101,11 @@ function setBusy(busy) {
 }
 function finish() {clearTimeout(timer);timer=null;active=null;setBusy(false);}
 function textElement(tag,text,className='') {const element=document.createElement(tag);element.textContent=text;element.className=className;return element;}
-function failure(message) {
+const runMode=job=>job.kind==='compare'?'experiment':job.kind;
+const track=(name,job)=>trackLab(window,name,'tool-reply-review',document.documentElement.lang,runMode(job));
+function failure(message,event='lab_runtime_failure') {
   if(!active)return;
+  track(event,active);
   const kind=active.kind;
   if(kind==='samples') $('sample-results').textContent=message;
   if(kind==='compare') $('comparison').replaceChildren(textElement('p',message,'bad-text'));
@@ -111,30 +115,39 @@ function failure(message) {
 function start(kind,code,tests,extra={}) {
   if(active)return;
   if(new TextEncoder().encode(code).length>20000) { $('runtime-status').textContent=t('Code exceeds the 20 KB practice limit.','代码超出 20 KB 练习限制。');return; }
-  active={kind,id:++serial,code,...extra};setBusy(true);
+  active={kind,id:++serial,code,...extra};track('lab_run',active);setBusy(true);
   $('runtime-status').textContent=t('Preparing Python… first download can take a moment.','正在准备 Python… 首次下载可能需要一些时间。');
-  timer=setTimeout(()=>failure(t('Python did not load in 90 seconds. Check your connection and retry.','90 秒内未能加载 Python，请检查网络后重试。')),90000);
-  if(!worker) {
-    worker=new Worker(new URL('../runner.worker.js',import.meta.url));
-    worker.onerror=()=>failure(t('Python worker failed. Try again to start a fresh worker.','Python 运行器出错，请重试以启动新的运行器。'));
-    worker.onmessage=event=>{
-      const data=event.data;
-      if(!active || data.requestId!==active.id)return;
-      if(data.type==='loading') $('runtime-status').textContent=t('Downloading Python runtime…','正在下载 Python 运行环境…');
-      if(data.type==='running') {
-        clearTimeout(timer);timer=setTimeout(()=>failure(t('Execution exceeded 15 seconds. The worker was stopped; you can edit and retry.','运行超过 15 秒，已停止运行器；可修改后重试。')),15000);
-        $('runtime-status').textContent=t('Running Python locally…','正在本地运行 Python…');
-      }
-      if(data.type==='progress') $('runtime-status').textContent=t('Running locally','本地运行中')+` · ${data.finished}/${data.total}`;
-      if(data.type==='error') failure(t('Runtime error: ','运行环境出错：')+data.error);
-      if(data.type==='results') {
-        const job=active;
-        try {presentResults(job,data.results);} catch {failure(t('Could not read the result. Retry the experiment.','未能读取运行结果，请重新试验。'));return;}
-        $('runtime-status').textContent=t('Python ready · all execution stays in this browser','Python 已就绪 · 所有代码均在当前浏览器运行');finish();
-      }
-    };
-  }
-  worker.postMessage({type:'run',requestId:active.id,code,tests});
+  timer=setTimeout(()=>failure(t('Python did not load in 90 seconds. Check your connection and retry.','90 秒内未能加载 Python，请检查网络后重试。'),'lab_load_timeout'),90000);
+  try {
+    if(!worker) {
+      worker=new Worker(new URL('../runner.worker.js',import.meta.url));
+      worker.onerror=()=>failure(t('Python worker failed. Try again to start a fresh worker.','Python 运行器出错，请重试以启动新的运行器。'));
+      worker.onmessage=event=>{
+        const data=event.data;
+        if(!active || data.requestId!==active.id)return;
+        if(data.type==='loading') $('runtime-status').textContent=t('Downloading Python runtime…','正在下载 Python 运行环境…');
+        if(data.type==='running') {
+          clearTimeout(timer);timer=setTimeout(()=>failure(t('Execution exceeded 15 seconds. The worker was stopped; you can edit and retry.','运行超过 15 秒，已停止运行器；可修改后重试。'),'lab_execution_timeout'),15000);
+          $('runtime-status').textContent=t('Running Python locally…','正在本地运行 Python…');
+        }
+        if(data.type==='progress') $('runtime-status').textContent=t('Running locally','本地运行中')+` · ${data.finished}/${data.total}`;
+        if(data.type==='error') failure(t('Runtime error: ','运行环境出错：')+data.error);
+        if(data.type==='results') {
+          const job=active;
+          try {
+            presentResults(job,data.results);
+            track('lab_results',job);
+            if(job.kind==='regression'&&data.results.length&&data.results.every(row=>row.pass))track('lab_pass',job);
+          } catch {
+            failure(t('Could not read the result. Retry the experiment.','未能读取运行结果，请重新试验。'));
+            return;
+          }
+          $('runtime-status').textContent=t('Python ready · all execution stays in this browser','Python 已就绪 · 所有代码均在当前浏览器运行');finish();
+        }
+      };
+    }
+    worker.postMessage({type:'run',requestId:active.id,code,tests});
+  } catch { failure(t('Python worker failed. Try again to start a fresh worker.','Python 运行器出错，请重试以启动新的运行器。')); }
 }
 function presentResults(job,results) {
   if(job.kind==='samples') {
@@ -165,7 +178,7 @@ function presentResults(job,results) {
     return;
   }
   const passed=results.filter(row=>row.pass).length;
-  const good=passed===results.length;
+  const good=results.length>0&&passed===results.length;
   state.passedCode=good?job.code:null;
   $('regression-summary').textContent=`${good?'✓ ':''}${passed}/${results.length} `+t('cases passed','项通过');
   $('regression-summary').className='regression-summary '+(good?'good-text':'bad-text');
@@ -194,7 +207,7 @@ $('run-regression').addEventListener('click',()=>{
   state.passedCode=null;updateChecklist();$('regression-summary').textContent=t('Running regression…','正在运行回归…');
   start('regression',$('code-editor').value,tests,{tests});
 });
-$('stop').addEventListener('click',()=>failure(t('Stopped. You can edit and run again.','已停止，可编辑后重新运行。')));
+$('stop').addEventListener('click',()=>failure(t('Stopped. You can edit and run again.','已停止，可编辑后重新运行。'),'lab_stop'));
 $('restart').addEventListener('click',()=>{$('restart-confirmation').hidden=false;$('confirm-restart').focus();});
 $('cancel-restart').addEventListener('click',()=>{$('restart-confirmation').hidden=true;$('restart').focus();});
 $('confirm-restart').addEventListener('click',()=>{Object.assign(state,initialState());save();location.reload();});

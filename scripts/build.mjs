@@ -101,7 +101,7 @@ const homeSets=['attention-from-scratch','diffusion-core-and-sampling','flow-mat
 await output('/',shell(searchPages['/'].title[0],searchPages['/'].description[0],`<main class="site-container">
 <section class="home-hero">
   <div><div class="eyebrow">AI CODING · FOUNDATIONS TO FRONTIERS</div><h1>${searchHeading('/','')}</h1><p class="lede">${searchIntro('/','')}</p>
-    <div class="button-row">${a('Start with Softmax →','/problems/stable-softmax/?set=attention-from-scratch','button primary')}${a('Browse problems','/problems/','button outline')}</div>
+    <div class="button-row"><a href="${pathHref('/problems/stable-softmax/?set=attention-from-scratch')}" class="button primary" data-practice-entry="home_starter" data-exercise-id="stable-softmax">Start with Softmax →</a>${a('Browse problems','/problems/','button outline')}</div>
     <p class="fineprint">Browser tests · Complete solutions · No model API key</p>
   </div>
   <div class="home-code"><div class="code-label">EXAMPLE PROBLEM · SOFTMAX</div><pre>def stable_softmax(logits, temperature):\n    ...</pre><p>Turn a list of scores into probabilities in Python, then run the sample tests in your browser.</p></div>

@@ -15,3 +15,42 @@ export function trackPractice(target, name, problemId, language) {
     // Analytics must never prevent a learner from using the workbench.
   }
 }
+
+const labEvents = new Set(['lab_run', 'lab_results', 'lab_pass', 'lab_runtime_failure', 'lab_load_timeout', 'lab_execution_timeout', 'lab_stop']);
+const labModes = new Set(['experiment', 'samples', 'group', 'regression']);
+const entryPoints = new Set(['home_starter', 'home_labs', 'labs_starter', 'labs_catalog']);
+
+export function trackLab(target, name, labId, language, mode) {
+  if (!labEvents.has(name) || !labModes.has(mode) || typeof labId !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(labId)) return;
+  if (typeof target?.gtag !== 'function') return;
+  try {
+    target.gtag('event', name, {
+      lab_id: labId,
+      content_language: language === 'zh-CN' ? 'zh' : 'en',
+      run_mode: mode,
+      transport_type: 'beacon'
+    });
+  } catch {
+    // Analytics must never interrupt a lab.
+  }
+}
+
+export function bindPracticeEntries(document, target) {
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[data-practice-entry]');
+    if (!link || !entryPoints.has(link.dataset.practiceEntry)) return;
+    const exerciseId = link.dataset.exerciseId;
+    if (typeof exerciseId !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(exerciseId)) return;
+    if (typeof target?.gtag !== 'function') return;
+    try {
+      target.gtag('event', 'practice_entry', {
+        entry_point: link.dataset.practiceEntry,
+        exercise_id: exerciseId,
+        content_language: document.documentElement.lang === 'zh-CN' ? 'zh' : 'en',
+        transport_type: 'beacon'
+      });
+    } catch {
+      // The link must continue to work when analytics is unavailable.
+    }
+  });
+}

@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import vm from 'node:vm';
 import {measurementId, siteAnalytics} from './analytics.mjs';
 import {siteRoot, siteBase} from './config.mjs';
-import {trackPractice} from '../src/practice-analytics.mjs';
+import {trackPractice,trackLab} from '../src/practice-analytics.mjs';
 
 const production = {origin:'https://tensordrill.com', base:'/', branch:'main'};
 const tag = siteAnalytics(production);
@@ -29,6 +29,17 @@ assert.deepEqual(calls[0][2],{problem_id:'stable-softmax',content_language:'zh',
 trackPractice(target,'practice_pass','user input with spaces','en');
 trackPractice(target,'unknown','stable-softmax','en');
 assert.equal(calls.length,7);
+const labCalls=[];
+const labTarget={gtag:(...args)=>labCalls.push(args)};
+for(const name of ['lab_run','lab_results','lab_pass','lab_runtime_failure','lab_load_timeout','lab_execution_timeout','lab_stop'])trackLab(labTarget,name,'maze-debugging','zh-CN','regression');
+assert.equal(labCalls.length,7);
+assert.deepEqual(labCalls[0][2],{lab_id:'maze-debugging',content_language:'zh',run_mode:'regression',transport_type:'beacon'});
+trackLab(labTarget,'lab_run','private user text','en','experiment');
+trackLab(labTarget,'lab_run','maze-debugging','en','private user text');
+trackLab(labTarget,'unknown','maze-debugging','en','experiment');
+assert.equal(labCalls.length,7);
+assert.doesNotThrow(()=>trackLab({},'lab_run','maze-debugging','en','experiment'));
+assert.doesNotThrow(()=>trackLab({gtag(){throw Error('blocked');}},'lab_run','maze-debugging','en','experiment'));
 assert.doesNotThrow(()=>trackPractice({},'practice_run','stable-softmax','en'));
 assert.doesNotThrow(()=>trackPractice({gtag(){throw Error('blocked')}},'practice_run','stable-softmax','en'));
 assert.ok((await readFile(join(siteRoot,'assets/practice-analytics.mjs'),'utf8')).includes('trackPractice'));

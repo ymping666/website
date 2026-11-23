@@ -8,6 +8,8 @@ import {renderHub,renderScenario} from '../../src/labs/scenario-view.mjs';
 import {getScenario} from '../../src/labs/scenarios.mjs';
 const root = new URL('../../src/labs/', import.meta.url);
 const sources = new Map([
+  ['/assets/labs/entry-analytics.js',new URL('entry-analytics.js',root)],
+  ['/assets/practice-analytics.mjs',new URL('../practice-analytics.mjs',root)],
   ['/assets/labs/scenarios-round2.mjs',new URL('scenarios-round2.mjs',root)],
   ['/assets/labs/lab.js',new URL('lab.js',root)],['/assets/labs/lab.css',new URL('lab.css',root)],['/assets/labs/case.mjs',new URL('case.mjs',root)],
   ['/assets/labs/scenarios.mjs',new URL('scenarios.mjs',root)],['/assets/labs/scenario-ui.js',new URL('scenario-ui.js',root)],['/assets/labs/scenarios.css',new URL('scenarios.css',root)],
@@ -22,7 +24,7 @@ export const server = createServer(async(req,res)=>{
   const path = new URL(req.url,'http://localhost').pathname;
   const headers = {'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'};
   try {
-    const html=body=>res.writeHead(200,{...headers,'Content-Type':'text/html; charset=utf-8'}).end(body.replace(/(href|src)="\/(lab\.css|scenarios\.css|home-entry\.css|scenario-ui\.js|lab\.js)"/g,'$1="/assets/labs/$2"'));
+    const html=body=>res.writeHead(200,{...headers,'Content-Type':'text/html; charset=utf-8'}).end(body.replace(/(href|src)="\/(lab\.css|scenarios\.css|home-entry\.css|scenario-ui\.js|entry-analytics\.js|lab\.js)"/g,'$1="/assets/labs/$2"'));
     if(path==='/labs/' || path==='/zh/labs/') return html(renderHub(path.startsWith('/zh/')?'zh':'en'));
     if(path==='/review/' || path==='/zh/review/') return html(render(path.startsWith('/zh/')?'zh':'en').replace('href="/" lang="en"','href="/review/" lang="en"').replace('href="/zh/" lang="zh-CN"','href="/zh/review/" lang="zh-CN"'));
     const match=path.match(/^\/(zh\/)?labs\/([a-z-]+)\/$/);

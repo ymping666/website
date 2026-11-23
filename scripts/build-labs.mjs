@@ -6,7 +6,7 @@ import {scenarios} from '../src/labs/scenarios.mjs';
 import {decorate,escapeHtml} from './localize.mjs';
 
 export const labPaths=['/labs/',...scenarios.map(s=>`/labs/${s.id}/`),'/review/'];
-export const labAssets=['home-entry.css','lab.css','scenarios.css','lab.js','scenario-ui.js','case.mjs','scenarios.mjs','scenarios-round2.mjs'];
+export const labAssets=['entry-analytics.js','home-entry.css','lab.css','scenarios.css','lab.js','scenario-ui.js','case.mjs','scenarios.mjs','scenarios-round2.mjs'];
 const descriptions={
   '/labs/':[
     'Practice AI-assisted coding interviews: read existing Python code, review suggestions, debug and extend projects with visual inputs and tests.',
