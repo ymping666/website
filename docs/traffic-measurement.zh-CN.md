@@ -17,7 +17,7 @@
 
 Labs 事件附带 lab_id、content_language、run_mode。run_mode 的值为 experiment、samples、group、regression。分组或样例通过仅产生 lab_results。普通题库继续使用原有 practice_* 事件。
 
-按独立用户或会话计算入口点击、运行、返回结果和完整通过的转化。重复运行次数用于观察操作量。GA4 中按这些参数分析时，需要在属性的“自定义定义”中注册同名的事件级维度。本次代码发布只负责发送事件和参数。
+按独立用户或会话计算入口点击、运行、返回结果和完整通过的转化。重复运行次数用于观察操作量。2026-11-23 已在 GA4 保存四个事件级维度：Entry point（entry_point）、Exercise ID（exercise_id）、Lab ID（lab_id）、Lab run mode（run_mode）。原有 Content language（content_language）与 Problem ID（problem_id）继续使用。注册前未采集的新事件无法用来回补历史转化。
 
 ## 推广链接来源
 
