@@ -1,5 +1,23 @@
 // Search entry points reuse published routes and accurately describe their exercise scope.
 export const searchPages = {
+  '/editorials/agent-exponential-backoff/': {
+    title: ['Exponential Backoff in Python — Capped Retries & Reset', 'Python 指数退避：延迟上限与成功重置'],
+    description: ['Implement exponential backoff in Python. Double retry delays up to a cap, reset after success, and explore a visual example with tested code.', '用 Python 实现有上限的指数退避：连续失败时延迟翻倍，成功后重置。查看数值示例、交互式轨迹、完整代码和边界测试，再进入浏览器练习。'],
+    heading: ['Exponential backoff in Python', '用 Python 实现指数退避'],
+    intro: ['Exponential backoff increases the wait between repeated failures. In this exercise, the first failure uses base_delay, each consecutive failure doubles the delay up to max_delay, and success resets it to zero. With base_delay = 1 and max_delay = 10, failure, failure, success, failure produces [1, 2, 0, 1]. The Python function below computes this deterministic schedule; the interactive trace lets you inspect each retry.', '指数退避会随连续失败逐步延长等待时间。本题首次失败使用 base_delay，后续连续失败将延迟翻倍，达到 max_delay 后保持上限；成功时重置为零。当 base_delay = 1、max_delay = 10 时，失败、失败、成功、失败对应 [1, 2, 0, 1]。下方 Python 函数计算这条确定的延迟序列，交互轨迹可逐步检查每次重试。']
+  },
+  '/editorials/norm-batch-training/': {
+    title: ['Batch Normalization in Python — Training Statistics Explained', 'Python BatchNorm 训练计算：均值、方差与归一化'],
+    description: ['Compute batch normalization in Python using per-feature batch statistics, epsilon, gamma and beta. Explore a visual example, full code and tests.', '用 Python 实现训练阶段的批归一化，逐特征计算当前批次的均值与总体方差，再应用 epsilon、gamma 和 beta。附可视化示例、完整代码与测试。'],
+    heading: ['Batch normalization in Python: training mode', 'Python 批归一化：训练阶段'],
+    intro: ['During training, BatchNorm normalizes each feature using statistics from the current mini-batch. For each feature, subtract its batch mean and divide by the square root of (population variance + epsilon). Then scale by gamma and shift by beta. For one feature with batch values [1, 3], the mean is 2 and the population variance is 1. This exercise computes the training outputs; the related inference exercise uses supplied running statistics.', '训练阶段的 BatchNorm 使用当前小批次的统计量，分别归一化每个特征。先减去该特征的均值，再除以总体方差加 epsilon 后的平方根，最后应用 gamma 和 beta。单个特征的批次值为 [1, 3] 时，均值为 2，总体方差为 1。本题计算训练输出，相关推理练习则使用给定的运行统计量。']
+  },
+  '/editorials/stable-softmax/': {
+    title: ['Numerically Stable Softmax in Python — Formula & Example', 'Python 稳定 Softmax：计算步骤、温度与溢出处理'],
+    description: ['Implement numerically stable Softmax in Python by subtracting the maximum scaled logit. Explore temperature, overflow, visual examples and tests.', '用 Python 实现数值稳定的 Softmax：按温度缩放 logits，减去共同最大值，再求指数并归一化。通过可视化示例理解溢出与温度，附完整代码和测试。'],
+    heading: ['Numerically stable Softmax in Python', '用 Python 实现数值稳定的 Softmax'],
+    intro: ['To compute Softmax stably, divide logits by a positive temperature, subtract their shared maximum, exponentiate, and normalize by the sum. The common shift preserves the probabilities while preventing exponential overflow for the finite scaled inputs in this exercise. With logits [1000, 1001, 1002] and temperature 1, the shifted values are [−2, −1, 0]. Follow their calculation below, then change the temperature to see how the probabilities move.', '计算稳定 Softmax 时，先将 logits 除以正温度，减去共同最大值，再求指数并除以总和。公共平移保持概率比例，并能避免本题有限缩放输入的指数上溢。当 logits 为 [1000, 1001, 1002]、温度为 1 时，平移后的值为 [−2, −1, 0]。下方逐步展示计算过程，也可调整温度观察概率变化。']
+  },
   '/': {
     title: ['AI Coding Challenges — Foundations to Frontier AI', 'AI 编程练习：从基础到 Agent、世界模型等前沿方向'],
     description: ['Practice Softmax, Attention, agents, world models and more frontier AI in Python, with browser tests, complete solutions and selected visual guides.', '从 Softmax、Attention 等基础与核心组件，到 Flow Matching、Agent、世界模型等前沿 AI 方向，通过 Python 编程练习理解原理。支持浏览器内测试、完整题解与部分交互式可视化讲解，题库持续维护与拓展。'],

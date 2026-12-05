@@ -1,5 +1,6 @@
 // English is the default. Technical identifiers and executable code are unchanged.
 export const zhUI = {
+  'Practice this problem →':'动手实现这道题 →',
   'AI CODING · FOUNDATIONS TO FRONTIERS':'AI 编程 · 从基础到前沿',
   'Hands-on AI coding, from foundations to the frontier':'从基础到前沿，动手实现 AI',
   'Explore topics':'探索知识专题',
