@@ -132,14 +132,45 @@ $('check-transfer').addEventListener('click',()=>{const selected=document.queryS
 if(state.transfer)document.querySelector(`[name="transfer"][value="${item.transfer.answer}"]`).checked=true;
 
 let worker=null,active=null,serial=0,timer=null;
+const quickForms=document.querySelectorAll('[data-quick-case]');
+let sawQuickCounterexample=false;
 const buttons=['run-experiment','run-all','load-partial','load-reference','restore','undo-load'];
-function busy(value){[...buttons,'restart','confirm-restart'].forEach(id=>$(id).disabled=value);document.querySelectorAll('[data-phase]').forEach(b=>b.disabled=value);$('scenario-code').readOnly=value;$('experiment-input').readOnly=value;$('example-select').disabled=value;$('stop').hidden=!value;document.querySelector('.runtime-bar').classList.toggle('busy',value);}
+function busy(value){[...buttons,'restart','confirm-restart'].forEach(id=>$(id).disabled=value);document.querySelectorAll('[data-phase]').forEach(b=>b.disabled=value);$('scenario-code').readOnly=value;$('experiment-input').readOnly=value;$('example-select').disabled=value;
+  const showMainStop=value&&!active?.form;
+  $('stop').hidden=!showMainStop;
+  document.querySelector('.runtime-bar').classList.toggle('busy',showMainStop);
+  for(const form of quickForms){
+    for(const control of form.querySelectorAll('input, button[type="submit"]'))control.disabled=value;
+    form.querySelector('[data-quick-stop]').hidden=active?.form!==form;
+  }
+}
 function finish(){clearTimeout(timer);timer=null;active=null;busy(false);}
-const runMode=job=>job.kind==='experiment'?'experiment':job.phase===null?'regression':'group';
+const runMode=job=>job.kind==='quick'?'quick_review':job.kind==='experiment'?'experiment':job.phase===null?'regression':'group';
 const track=(name,job)=>trackLab(window,name,item.id,document.documentElement.lang,runMode(job));
-function fail(message,event='lab_runtime_failure'){if(!active)return;track(event,active);$(active.kind==='experiment'?'experiment-result':'test-summary').textContent=message;$('runtime-status').textContent=message;worker?.terminate();worker=null;finish();}
+function runtimeStatus(message){
+  $('runtime-status').textContent=message;
+  if(active?.form)active.form.querySelector('[data-quick-result]').textContent=message;
+}
+function fail(message,event='lab_runtime_failure'){if(!active)return;track(event,active);runtimeStatus(message);if(!active.form)$(active.kind==='experiment'?'experiment-result':'test-summary').textContent=message;worker?.terminate();worker=null;finish();}
 function observation(row){const line=row.stdout?.split('\n').filter(s=>s.startsWith('TD_SCENARIO_RESULT=')).at(-1);return line?JSON.parse(line.slice('TD_SCENARIO_RESULT='.length)):null;}
+function showQuickResult(job,row){
+  const host=job.form.querySelector('[data-quick-result]'),data=observation(row);
+  if(!row.pass||!data||data.error){
+    host.textContent=data?.error||row.error||t('Could not read the result. Try again.','无法读取运行结果，请重试。');
+    return;
+  }
+  const matched=job.prediction===data.actual.at(-1);
+  host.replaceChildren(
+    element('p',matched?t('You predicted the patch output.','你猜中了补丁的结果。'):t('The patch behaved differently from your prediction.','补丁的行为和你预测的不同。')),
+    element('p',t('AI patch: ','AI 补丁：')+JSON.stringify(data.actual)+' · '+t('Correct result: ','正确结果：')+JSON.stringify(data.expected)),
+    element('p',job.form.dataset.quickCase==='equal'
+      ?t('The server is free at second 2 and should take the request. The strict comparison leaves it marked as busy.','服务器在第 2 秒已经空闲，应该接单。严格小于的判断仍把它标记为繁忙。')
+      :t('Both servers are free at second 6. The contract chooses server 0, but the patch releases only server 1 because it finished first.','第 6 秒两台服务器均已空闲。按规则应选 0 号，但补丁只释放了最早完成的 1 号。'))
+  );
+  if(data.different&&!sawQuickCounterexample){sawQuickCounterexample=true;track('lab_counterexample',job);}
+}
 function showResults(job,rows){
+  if(job.kind==='quick'){showQuickResult(job,rows[0]);return;}
   if(job.kind==='experiment'){
     const data=observation(rows[0]);if(!rows[0].pass||!data){$('experiment-result').replaceChildren(element('pre',rows[0].error||t('Could not read the experiment output.','无法读取试验输出。'),'bad-text'));return;}
     const host=$('experiment-result');host.replaceChildren(element('strong',data.different?t('Difference found · saved for regression','发现差异 · 已加入回归'):t('Outputs agree on this input','这个输入下结果一致'),data.different?'bad-text':'good-text'));
@@ -164,16 +195,16 @@ function showResults(job,rows){
     detail.append(element('pre',job.tests[i].code));container.append(detail);return container;
   }));checklist();save();
 }
-function start(kind,tests,extra={}){
-  if(active)return;const code=$('scenario-code').value;
+function start(kind,tests,extra={},code=$('scenario-code').value){
+  if(active)return;
   if(new TextEncoder().encode(code).length>20000){$('runtime-status').textContent=t('Code exceeds 20 KB.','代码超过 20 KB。');return;}
-  active={kind,tests,code,id:++serial,...extra};track('lab_run',active);busy(true);$('runtime-status').textContent=t('Preparing Python… first download can take a moment.','正在准备 Python… 首次下载可能需要一些时间。');
+  active={kind,tests,code,id:++serial,...extra};track('lab_run',active);busy(true);runtimeStatus(t('Preparing Python… first download can take a moment.','正在准备 Python… 首次下载可能需要一些时间。'));
   timer=setTimeout(()=>fail(t('Python did not load in 90 seconds. Check the connection and retry.','90 秒内未加载 Python，请检查网络后重试。'),'lab_load_timeout'),90000);
   try {
     if(!worker){worker=new Worker(new URL('../runner.worker.js',import.meta.url));worker.onerror=()=>fail(t('Worker failed. Retry to start a new one.','运行器出错，请重试以重新启动。'));worker.onmessage=event=>{
       const data=event.data;if(!active||data.requestId!==active.id)return;
-      if(data.type==='loading')$('runtime-status').textContent=t('Downloading Python runtime…','正在下载 Python 运行环境…');
-      if(data.type==='running'){clearTimeout(timer);timer=setTimeout(()=>fail(t('Execution exceeded 15 seconds and was stopped. Edit and retry.','执行超过 15 秒，已停止；可修改后重试。'),'lab_execution_timeout'),15000);$('runtime-status').textContent=t('Running Python locally…','正在本地运行 Python…');}
+      if(data.type==='loading')runtimeStatus(t('Downloading Python runtime…','正在下载 Python 运行环境…'));
+      if(data.type==='running'){clearTimeout(timer);timer=setTimeout(()=>fail(t('Execution exceeded 15 seconds and was stopped. Edit and retry.','执行超过 15 秒，已停止；可修改后重试。'),'lab_execution_timeout'),15000);runtimeStatus(t('Running Python locally…','正在本地运行 Python…'));}
       if(data.type==='progress')$('runtime-status').textContent=t('Running locally','本地运行中')+` · ${data.finished}/${data.total}`;
       if(data.type==='error')fail(t('Runtime error: ','运行器出错：')+data.error);
       if(data.type==='results'){
@@ -192,6 +223,17 @@ function start(kind,tests,extra={}){
     };}
     worker.postMessage({type:'run',requestId:active.id,code,tests});
   } catch { fail(t('Worker failed. Retry to start a new one.','运行器出错，请重试以重新启动。')); }
+}
+for(const form of quickForms){
+  const submit=form.querySelector('button[type="submit"]');
+  submit.disabled=false;
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    const fixture=item.fixtures.find(f=>f.id===form.dataset.quickCase);
+    const prediction=Number(new FormData(form).get('prediction'));
+    start('quick',[scenarioComparison(item,fixture.input)],{form,prediction},fixture.id==='equal'?item.starter:item.partial);
+  });
+  form.querySelector('[data-quick-stop]').addEventListener('click',()=>fail(t('Stopped. You can run the patch again.','已停止，可以重新运行补丁。'),'lab_stop'));
 }
 $('run-experiment').addEventListener('click',()=>{let input;try{input=parseInput();}catch(error){$('experiment-result').replaceChildren(element('p',inputError(error),'bad-text'));return;}visualize(input,$('input-visual'));start('experiment',[scenarioComparison(item,input)],{input});});
 function runTests(phase=null){

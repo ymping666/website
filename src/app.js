@@ -267,6 +267,16 @@ if ($('#challenge-json')) {
   }
   function execute(mode) {
     if (active) return;
+    if (problem.id === 'stable-softmax' && editor.value.trim() === problem.starter.trim()) {
+      const message = 'Replace pass with your Softmax implementation, then run the code.';
+      if (mode === 'custom') customResult.textContent = message;
+      else {
+        status.textContent = 'Starter code';
+        note.textContent = message;
+      }
+      editor.focus();
+      return;
+    }
     if (mode === 'samples') track('practice_run');
     if (mode === 'submit') track('practice_submit');
     const tests = mode === 'custom' ? [] : mode === 'submit' ? problem.tests : problem.tests.slice(0, sampleCount);

@@ -12,6 +12,7 @@ import { gateStatementTranslations } from '../src/gate-statement.mjs';
 import { conceptLessonTranslations } from '../src/concept-lessons.mjs';
 import { metaDescription } from '../src/meta-descriptions.mjs';
 import { siteAnalytics } from './analytics.mjs';
+import { sitePreview } from './config.mjs';
 import { feedbackTranslations } from '../src/feedback.mjs';
 
 export const escapeHtml = text => String(text).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
@@ -90,6 +91,9 @@ export function localizeHtml(html, path, { base, origin, dictionary }) {
 
 export function decorate(html, path, { base, origin, locale = 'en' }) {
   html = html.replace('<head>', '<head>' + siteAnalytics({base, origin}));
+  if (sitePreview && !html.includes('<meta name="robots" content="noindex">')) {
+    html = html.replace('</head>', '<meta name="robots" content="noindex"></head>');
+  }
   if (/^\/(?:problems|editorials)\/[^/]+\/$/.test(path)) {
     const zh = locale === 'zh';
     html = html.replace('</main>', `<aside class="feedback-note" data-feedback-entry><span>${zh?'发现题目、测试或讲解有问题？':'Found a problem with this exercise, its tests or explanation?'}</span> <a href="${base}${zh?'zh/':''}contact/">${zh?'提交反馈 →':'Send feedback →'}</a></aside></main>`);

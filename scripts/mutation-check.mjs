@@ -29,6 +29,18 @@ const incorrect = {
 };
 const cases=problems.filter(x=>incorrect[x.id]).map(p=>({id:p.id,solution:incorrect[p.id],tests:p.tests}));
 if(cases.length!==Object.keys(incorrect).length)throw Error('Mutation exercise count mismatch');
+const softmax = problems.find(p => p.id === 'stable-softmax');
+for (const [fault, exponent] of Object.entries({
+  'double-temperature': '(x - peak) / (2 * temperature)',
+  'ignore-temperature': 'x - peak',
+  'unshifted-exponent': 'x / temperature'
+})) {
+  cases.push({id: `${softmax.id}/${fault}`, tests: softmax.tests, solution: `import math
+def stable_softmax(logits, temperature):
+    peak = max(logits)
+    weights = [math.exp(${exponent}) for x in logits]
+    return [w / sum(weights) for w in weights]`});
+}
 const runner=`import json,sys\nitems=json.load(sys.stdin)\nfor p in items:\n  killed=False\n  for t in p['tests']:\n    ns={}\n    try:\n      exec(p['solution'],ns,ns)\n      exec(t['code'],ns,ns)\n    except Exception:\n      killed=True\n      break\n  if not killed:\n    print('SURVIVED',p['id'])\n    sys.exit(1)\n  print('CAUGHT INCORRECT IMPLEMENTATION:',p['id'])`;
 const r=spawnSync(pythonCommand,['-c',runner],{input:JSON.stringify(cases),encoding:'utf8'});
 if(r.stdout)process.stdout.write(r.stdout);

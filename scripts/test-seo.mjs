@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { siteRoot, siteBase } from './config.mjs';
+import { siteRoot, siteBase, sitePreview } from './config.mjs';
 import { decodeHtml } from './localize.mjs';
 
 const base=siteBase(), origin=(process.env.SITE_ORIGIN || '').replace(/\/$/,'');
@@ -50,6 +50,7 @@ async function walk(directory) {
   if(entry.isDirectory())await walk(file);
   else if(entry.name==='index.html') {
    const html=await readFile(file,'utf8'), pageTitle=title(html);
+   if(sitePreview) assert.equal(meta(html,'robots'),'noindex',file);
    assert.ok(!seenTitles.has(pageTitle),`Distinct page title: ${file}`);seenTitles.add(pageTitle);
    assert.ok(pageTitle.endsWith(' | TensorDrill'));
    assert.equal(meta(html,'og:title'),pageTitle);
@@ -77,7 +78,10 @@ for(const path of ['/','/problems/','/tracks/','/concepts/','/practice-sets/','/
  assert.match(meta(html,'description'),/and more|等/i,'Primary descriptions leave room for broader coverage');
 }
 for(const path of ['/progress/','/zh/progress/','/search/','/zh/search/'])assert.ok((await read(path)).includes('name="robots" content="noindex"'));
-if(origin) {
+if(sitePreview) {
+ await assert.rejects(readFile(join(siteRoot,'sitemap.xml')), {code:'ENOENT'});
+ assert.equal(await readFile(join(siteRoot,'robots.txt'),'utf8'),'User-agent: *\nAllow: /\n');
+} else if(origin) {
  const sitemap=await readFile(join(siteRoot,'sitemap.xml'),'utf8');
  const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>decodeHtml(match[1]));
  assert.equal(new Set(urls).size,urls.length,'No repeated sitemap entries');

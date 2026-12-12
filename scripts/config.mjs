@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 process.env.PYTHONIOENCODING = 'utf-8';
 
 export const siteRoot = fileURLToPath(new URL('../site/', import.meta.url));
+export const sitePreview = process.env.SITE_PREVIEW === '1';
 export const pythonCommand = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 export function siteBase(raw = process.env.SITE_BASE || '/') {

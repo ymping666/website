@@ -23,7 +23,9 @@ try {
         terminate() {}
       };
     });
+    await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
     await page.goto(`${base}${prefix}problems/stable-softmax/`);
+    await page.evaluate(()=>{window.gtag=(...args)=>window.recordedEvents.push(args);});
     await page.locator('#code-editor').fill('# private code must never reach analytics');
     await page.locator('#run-samples').click();
     await page.waitForFunction(()=>document.querySelector('#run-samples').disabled===false);
@@ -45,7 +47,13 @@ try {
         terminate() {}
       };
     });
+    await failurePage.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
     await failurePage.goto(`${base}${prefix}problems/stable-softmax/`);
+    await failurePage.evaluate(()=>{window.gtag=(...args)=>window.recordedEvents.push(args);});
+    await failurePage.locator('#run-samples').click();
+    assert.match(await failurePage.locator('#run-note').innerText(), /Replace pass|先把 pass/);
+    assert.deepEqual(await failurePage.evaluate(()=>window.recordedEvents),[]);
+    await failurePage.locator('#code-editor').fill('# attempt');
     await failurePage.locator('#run-samples').click();
     await failurePage.waitForFunction(()=>document.querySelector('#run-samples').disabled===false);
     const failureCalls=await failurePage.evaluate(()=>window.recordedEvents);

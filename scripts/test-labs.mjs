@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {siteRoot,siteBase} from './config.mjs';
+import {siteRoot,siteBase,sitePreview} from './config.mjs';
 import {labPaths,labAssets,releaseLabHtml} from './build-labs.mjs';
 import {groupPracticeItems,practiceItems} from '../src/labs/practice-catalog.mjs';
 import {renderHub} from '../src/labs/scenario-view.mjs';
@@ -34,7 +34,7 @@ for(const locale of ['en','zh']){
     assert.ok(html.includes(`lang="${locale==='zh'?'zh-CN':'en'}"`));
     assert.doesNotMatch(html,/Local preview|LOCAL PREVIEW|本地预览|Local prototype|本地原型/);
     assert.doesNotMatch(html.match(/<body>[\s\S]*<\/body>/)[0],/ymping666|github\.com\/ymping666/);
-    assert.doesNotMatch(html,/<meta name="robots" content="noindex/);
+    assert.equal((html.match(/<meta name="robots" content="noindex">/g)||[]).length, Number(sitePreview));
     const languagePath=path==='/review/'?'review/':path.slice(1);
     for(const language of ['en','zh'])assert.ok(html.includes(`href="${base}${language==='zh'?'zh/':''}${languagePath}" lang="${language==='zh'?'zh-CN':'en'}"`));
     if(origin)assert.ok(html.includes(`rel="canonical" href="${origin+base+prefix+path.slice(1)}"`));

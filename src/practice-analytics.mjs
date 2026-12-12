@@ -16,9 +16,9 @@ export function trackPractice(target, name, problemId, language) {
   }
 }
 
-const labEvents = new Set(['lab_run', 'lab_results', 'lab_pass', 'lab_runtime_failure', 'lab_load_timeout', 'lab_execution_timeout', 'lab_stop']);
-const labModes = new Set(['experiment', 'samples', 'group', 'regression']);
-const entryPoints = new Set(['home_starter', 'home_labs', 'labs_starter', 'labs_catalog']);
+const labEvents = new Set(['lab_run', 'lab_results', 'lab_pass', 'lab_runtime_failure', 'lab_load_timeout', 'lab_execution_timeout', 'lab_stop', 'lab_counterexample']);
+const labModes = new Set(['experiment', 'samples', 'group', 'regression', 'quick_review']);
+const entryPoints = new Set(['home_starter', 'home_labs', 'labs_starter', 'labs_catalog', 'labs_quick_review', 'problem_catalog_review', 'agent_problem_review']);
 
 export function trackLab(target, name, labId, language, mode) {
   if (!labEvents.has(name) || !labModes.has(mode) || typeof labId !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(labId)) return;

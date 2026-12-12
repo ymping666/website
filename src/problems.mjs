@@ -290,14 +290,30 @@ def stable_softmax(logits, temperature):
     pitfall:'Directly evaluating math.exp(1000) will overflow even though the resulting softmax probabilities are well defined.',
     hints:['The probabilities do not change when the same number is subtracted from every logit.','Use max(scaled) as the common offset before applying math.exp.'],
     tests:[
-      {name:'Equal logits',code:`p=stable_softmax([0,0],1); assert all(abs(x-.5)<1e-12 for x in p)`},
-      {name:'Large logits',code:`p=stable_softmax([1000,1001],1); assert p[1]>p[0] and abs(sum(p)-1)<1e-12`},
-      {name:'Temperature',code:`p=stable_softmax([0,1],.5); q=stable_softmax([0,1],2); assert p[1]>q[1]`},
-      {name:'Three logits',code:`p=stable_softmax([-5,0,5],1); assert len(p)==3 and abs(sum(p)-1)<1e-12`},
-      {name:'Large negative',code:`p=stable_softmax([-1001,-1000],1); assert p[1]>p[0]`}
+      {name:'Equal logits',code:softmaxAssertions([[0,0],1,[.5,.5]])},
+      {name:'Large logits',code:softmaxAssertions([[1000,1001],1,[.2689414213699951,.7310585786300049]])},
+      {name:'Temperature',code:softmaxAssertions(
+        [[10000],.001,[1]],
+        [[0,1],.5,[.1192029220221176,.8807970779778824]],
+        [[0,1],2,[.3775406687981454,.6224593312018546]],
+        [[0,.001],.001,[.2689414213699951,.7310585786300049]],
+        [[-10000,-9000],1000,[.2689414213699951,.7310585786300049]],
+        [[-10000,10000],.001,[0,1]])},
+      {name:'Three logits',code:softmaxAssertions([[-5,0,5],1,[.000045094041236353,.006692549116589288,.9932623568421743]])},
+      {name:'Large negative',code:softmaxAssertions([[-1001,-1000],1,[.2689414213699951,.7310585786300049]])}
     ]
   }
 ];
+
+function softmaxAssertions(...cases) {
+  return `import math
+for logits, temperature, expected in ${JSON.stringify(cases)}:
+    actual = stable_softmax(logits, temperature)
+    assert isinstance(actual, list) and len(actual) == len(expected), "Expected one probability per logit"
+    assert all(math.isfinite(x) and 0 <= x <= 1 for x in actual), "Probabilities must be finite and in [0, 1]"
+    assert all(abs(x - y) <= 1e-9 for x, y in zip(actual, expected)), f"Expected {expected} for temperature {temperature}, got {actual}"`;
+}
+
 const sequence=['stable-softmax','tool-call-parser','agent-retry-guard','agent-memory-window','rag-recall-k','kalman-scalar-update','linear-dynamics-rollout','world-model-action','world-model-evaluation'];
 problems.sort((a,b)=>sequence.indexOf(a.id)-sequence.indexOf(b.id));
 problems.forEach((p,i)=>{p.number=i+1;});

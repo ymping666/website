@@ -1,5 +1,8 @@
 // English is the default. Technical identifiers and executable code are unchanged.
 export const zhUI = {
+  'Starter code':'初始代码',
+  'Replace pass with your Softmax implementation, then run the code.':'先把 pass 替换成你的 Softmax 实现，再运行代码。',
+  'AI code review · Try a 30-second challenge →':'AI 代码审查 · 试做 30 秒挑战 →',
   'Practice this problem →':'动手实现这道题 →',
   'AI CODING · FOUNDATIONS TO FRONTIERS':'AI 编程 · 从基础到前沿',
   'Hands-on AI coding, from foundations to the frontier':'从基础到前沿，动手实现 AI',

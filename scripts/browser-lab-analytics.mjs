@@ -31,7 +31,9 @@ try {
           if(window.labBehavior==='load')return;
           if(window.labBehavior==='execution'){this.onmessage({data:{type:'running',requestId}});return;}
           if(window.labBehavior==='failure'){schedule(()=>this.onerror(Error('private worker error')),0);return;}
-          const observation={different:true,actual:-1,expected:2};
+          const observation=location.pathname.endsWith('/load-balancer-review/')
+            ? {different:true,actual:[0,-1],expected:[0,0]}
+            : {different:true,actual:-1,expected:2};
           const review={different:true,actual:{status:'error'},expected:{status:'ok'}};
           const results=tests.map(test=>({
             name:test.name,pass:window.labBehavior!=='failed-test',
@@ -50,7 +52,10 @@ try {
       ['', '[data-practice-entry="home_starter"]','home_starter','stable-softmax'],
       ['', '[data-practice-entry="home_labs"]','home_labs','labs'],
       ['labs/','[data-practice-entry="labs_starter"]','labs_starter','maze-debugging'],
-      ['labs/','[data-practice-entry="labs_catalog"]','labs_catalog','maze-debugging']
+      ['labs/','[data-practice-entry="labs_catalog"]','labs_catalog','maze-debugging'],
+      ['labs/','[data-practice-entry="labs_quick_review"]','labs_quick_review','load-balancer-review'],
+      ['problems/','[data-practice-entry="problem_catalog_review"]','problem_catalog_review','load-balancer-review'],
+      ['problems/agent-retry-guard/','[data-practice-entry="agent_problem_review"]','agent_problem_review','load-balancer-review']
     ]){
       await page.goto(origin+prefix+path);
       await page.evaluate(()=>{window.gtag=(...args)=>window.recordedEvents.push(args);});
@@ -60,6 +65,22 @@ try {
         entry_point:entry,exercise_id:id,content_language:prefix?'zh':'en',transport_type:'beacon'
       }]]);
     }
+    await page.goto(origin+prefix+'labs/load-balancer-review/#quick-review');
+    await page.evaluate(()=>{window.gtag=(...args)=>window.recordedEvents.push(args);});
+    const quick=page.locator('[data-quick-case="equal"]');
+    const draftBefore=await page.evaluate(()=>localStorage.getItem('tensordrill:comprehension-lab:balancer-v1'));
+    await quick.locator('[type="submit"]').click();
+    assert.deepEqual(await page.evaluate(()=>window.recordedEvents),[]);
+    await quick.locator('input[value="-1"]').check();
+    await quick.locator('[type="submit"]').click();
+    await page.waitForFunction(()=>window.recordedEvents.length===3);
+    assert.match(await quick.locator('[data-quick-result]').innerText(),/\[0,-1\].*\[0,0\]/);
+    await quick.locator('[type="submit"]').click();
+    await page.waitForFunction(()=>window.recordedEvents.length===5);
+    const quickCalls=await page.evaluate(()=>window.recordedEvents);
+    assert.deepEqual(quickCalls.map(call=>call[1]),['lab_run','lab_counterexample','lab_results','lab_run','lab_results']);
+    assert.ok(quickCalls.every(call=>call[2].run_mode==='quick_review'));
+    assert.equal(await page.evaluate(()=>localStorage.getItem('tensordrill:comprehension-lab:balancer-v1')),draftBefore);
     for(const [path,id,stage,run,regression] of [
       ['labs/maze-debugging/','maze-debugging','[data-pane="1"]','#run-experiment','#run-all'],
       ['review/','tool-reply-review','[data-step="2"]','#compare','#run-regression']
