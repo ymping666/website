@@ -32,8 +32,16 @@ export function mountEditor(editor) {
       editor.dispatchEvent(new Event('input', { bubbles: true }));
     }
   }
+  let releaseTab = false;
+  editor.addEventListener('blur', () => { releaseTab = false; });
   editor.addEventListener('keydown', event => {
     if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape') {
+      releaseTab = true;
+      return;
+    }
+    if (event.key === 'Tab' && releaseTab) return;
+    if (event.key !== 'Shift') releaseTab = false;
     const start = editor.selectionStart, end = editor.selectionEnd;
     if (event.key === 'Tab') {
       event.preventDefault();

@@ -562,3 +562,49 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
 .topic-card.course-entry{grid-column:1/-1}
 
 .feedback-card{margin:1.5rem 0 2rem;padding:1.5rem;border:1px solid #bcd8cd;border-radius:12px;background:#f5faf7}.feedback-card h2{margin-top:0}.feedback-card .button{max-width:100%;white-space:normal;text-align:center}.feedback-card .fineprint{margin-bottom:0}.feedback-note{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:baseline;margin:2rem 0 1rem;padding:1rem 0;border-top:1px solid #dce3eb;color:#526273;font-size:.9rem}.feedback-note a{font-weight:600;white-space:nowrap}
+.catalog-page.page-top { padding-top: clamp(18px, 4vw, 38px); }
+.catalog-page h1 { font-size: clamp(24px, 4.7vw, 36px); line-height: 1.15; }
+.catalog-intro { margin-top: 8px; color: var(--soft); font-size: 14px; }
+.catalog-filters { display: grid; grid-template-columns: minmax(180px, 1fr) repeat(3, minmax(0, auto)); margin: 14px 0; }
+.catalog-filters label { min-width: 0; }
+.catalog-filters input, .catalog-filters select { width: 100%; min-width: 0; min-height: 40px; }
+.catalog-guides { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; font-size: 13px; margin-block: 12px 16px; }
+.catalog-guides details { flex: 1 1 auto; padding: 8px 12px; background: #f1f7f4; border-radius: 7px; }
+.catalog-guides summary { cursor: pointer; color: var(--primary); font-weight: 650; }
+.catalog-guides .practice-entry-links { margin-top: 8px; }
+.catalog-guides a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.catalog-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 7px; }
+.catalog-list-heading h2 { font-size: 16px; margin: 0; }
+.catalog-list-heading > span { color: var(--soft); font-size: 12px; }
+.catalog-page .catalog-row { grid-template-columns: 42px minmax(0, 1fr) 14px; gap: 10px; min-height: 61px; padding: 9px 12px; }
+.catalog-row-number { display: grid; justify-items: center; color: var(--soft); font-size: 11px; }
+.catalog-row .state-circle { font-size: 12px; }
+.catalog-row .problem-row-name > small { display: flex; align-items: center; gap: 7px; }
+.editor-panel .editor-actions { top: var(--header-h, 62px); align-items: center; min-width: 0; }
+.editor-actions #status, #result-version { flex: 0 0 100%; color: var(--soft); margin: 0; line-height: 1.35; }
+#result-version { color: #77531a; }
+.editor-panel.keyboard-open .editor-actions { position: static; }
+@media (max-width: 650px) {
+  .catalog-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .catalog-filters .search-input { grid-column: 1 / -1; }
+  .catalog-filters select { padding-inline: 7px; font-size: 12px; }
+  .catalog-page .catalog-row { padding-inline: 7px; }
+  .editor-panel .editor-actions { gap: 6px; }
+}
+.padding-quiz { max-width: 64rem; margin: 4px 0 20px; padding: clamp(15px, 3vw, 24px); border: 1px solid #c9dfd5; border-radius: 9px; background: #f6fbf8; }
+.padding-quiz h2 { margin-bottom: 9px; font-size: clamp(20px, 3vw, 26px); }
+.padding-quiz p { color: var(--soft); font-size: 14px; margin-block: 7px 12px; }
+.padding-quiz fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.padding-quiz legend { font-weight: 650; font-size: 14px; }
+.padding-quiz label { display: inline-flex; align-items: center; margin-inline-end: 14px; gap: 6px; min-height: 36px; }
+.padding-quiz .button-row { align-items: center; margin: 7px 0; }
+.padding-quiz .button-row a { color: var(--primary); text-decoration: underline; }
+.padding-quiz-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 280px),1fr)); gap: 10px; }
+.padding-quiz-comparison { margin: 0; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 7px; }
+.padding-quiz-comparison figcaption { font-size: 14px; font-weight: 650; }
+.padding-quiz-comparison p { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.padding-quiz-comparison strong { color: #9b441b; }
+.padding-quiz-bar { display: flex; overflow: hidden; height: 14px; border-radius: 4px; margin-top: 8px; }
+.padding-quiz-bar span { background: #8ca6b7; }
+.padding-quiz-bar span:nth-child(2) { background: #c46c38; }
+.padding-quiz-bar span:last-child { background: #257d73; }

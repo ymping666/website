@@ -56,19 +56,28 @@ export async function mountProgressUI(store) {
     if ($('#daily-goal')) $('#daily-goal').value = String(journey.goal);
     const last = byId.get(journey.lastProblem);
     const suggestion = nextPractice(problems, sets, concepts, last?.id, solved, context);
-    const resume = last && !solved[last.id] ? last : suggestion?.problem || problems[0];
-    const resumeContext = practiceContext(resume.id, sets, concepts, last && !solved[last.id] ? context : suggestion?.context);
-    const daily = resume;
+    const recent = store.get('recent-drafts', []);
+    const draft = Array.isArray(recent) && recent.find(entry => byId.has(entry?.id) && typeof store.get('draft:' + entry.id, null) === 'string');
+    const daily = last && !solved[last.id] ? last : suggestion?.problem || problems[0];
+    const dailyContext = practiceContext(daily.id, sets, concepts, daily === last ? context : suggestion?.context);
+    const resume = draft ? byId.get(draft.id) : daily;
+    const resumeContext = draft ? practiceContext(resume.id, sets, concepts, draft) : dailyContext;
+    const dailyPath = practicePath(daily.id, dailyContext);
+    const resumePath = practicePath(resume.id, resumeContext);
+    const preferResume = Boolean(draft || last);
+    const duplicate = daily.id === resume.id;
     for (const selector of ['#daily-challenge', '#home-daily-challenge']) {
       const element = $(selector); if (!element) continue;
-      element.href = href(practicePath(daily.id, resumeContext));
+      element.href = href(dailyPath);
       element.textContent = daily.title + (solved[daily.id] ? ' · Review' : ' →');
+      (element.closest('.daily-pick') || element).hidden = preferResume && duplicate;
     }
     for (const selector of ['#resume-practice', '#home-resume-practice']) {
       const element = $(selector); if (!element) continue;
-      element.href = href(practicePath(resume.id, resumeContext));
-      element.textContent = solved[resume.id] ? `${resume.title} · Review`
+      element.href = href(resumePath);
+      element.textContent = draft ? `Continue: ${resume.title} →` : solved[resume.id] ? `${resume.title} · Review`
         : journey.lastProblem || summary.solved ? `Continue: ${resume.title} →` : 'Start your first exercise →';
+      element.hidden = !preferResume && duplicate;
     }
     if (currentId) {
       const group = context.set ? sets.find(set => set.slug === context.set) : concepts.find(concept => concept.slug === context.concept);
@@ -105,7 +114,20 @@ export async function mountProgressUI(store) {
       const members=[...new Set(element.dataset.progressIds.split(','))].filter(id=>byId.has(id)),done=members.filter(id=>solved[id]).length;
       const count=element.querySelector('[data-course-solved]');if(count)count.textContent=String(done);
       const bar=element.querySelector('[data-course-progress]');if(bar){bar.max=members.length;bar.value=done;bar.hidden=false;}
-      const resume=element.querySelector('[data-course-continue]');if(resume&&members.length){const next=members.find(id=>!solved[id])||members[0];resume.href=href(practicePath(next,{concept:element.dataset.courseConcept}));resume.textContent=done===members.length?(locale==='zh'?'复习本专题 →':'Review this course →'):done?(locale==='zh'?'继续学习 →':'Continue learning →'):(locale==='zh'?'开始第一道编程题 →':'Start the first challenge →');}
+      const resume=element.querySelector('[data-course-continue]');
+      if(resume&&members.length){
+        const next=members.find(id=>!solved[id])||members[0];
+        resume.href=href(practicePath(next,{concept:element.dataset.courseConcept}));
+        if(!resume.hasAttribute('data-secondary-course'))resume.textContent=done===members.length?(locale==='zh'?'复习本专题 →':'Review this course →'):done?(locale==='zh'?'继续学习 →':'Continue learning →'):(locale==='zh'?'开始第一道编程题 →':'Start the first challenge →');
+      }
+    }
+    for (const element of document.querySelectorAll('[data-chapter-practice]')) {
+      const chapter = concepts.find(concept => concept.slug === element.dataset.chapterPractice);
+      if (!chapter?.ids.length) continue;
+      const pending = chapter.ids.find(id => !solved[id]);
+      const chapterContext = practiceContext(pending || chapter.ids[0], sets, concepts,{concept:chapter.slug,set:element.dataset.chapterSet});
+      element.href = href(practicePath(pending || chapter.ids[0],chapterContext));
+      element.textContent = pending ? 'Practice this chapter →' : 'Review this chapter →';
     }
     const storageWarning = $('#storage-warning');
     if (storageWarning) { storageWarning.hidden = !store.error; storageWarning.textContent = store.error; }
@@ -149,7 +171,7 @@ export async function mountProgressUI(store) {
         const bar = node('progress'); bar.setAttribute('aria-label', set.title + ' progress'); setProgress(bar, done, set.ids.length);
         card.append(bar);
         const firstPending = set.ids.find(id => !solved[id]);
-        const isActive = context.set === set.slug && set.ids.includes(resume.id) && firstPending;
+        const isActive = resumeContext.set === set.slug && set.ids.includes(resume.id) && firstPending;
         if (isActive) card.append(link('Continue: ' + resume.title + ' →', practicePath(resume.id, { set: set.slug }), 'plan-next'));
         if (firstPending && (!isActive || firstPending !== resume.id)) card.append(link('First unfinished: ' + byId.get(firstPending).title + ' →', practicePath(firstPending, { set: set.slug }), 'plan-next'));
         if (!firstPending) card.append(node('strong', '✓ Practice set completed', 'plan-complete'));
@@ -162,7 +184,7 @@ export async function mountProgressUI(store) {
         ['First implementation', summary.solved >= 1, `${Math.min(summary.solved, 1)}/1 solved`],
         ['10 building blocks', summary.solved >= 10, `${Math.min(summary.solved, 10)}/10 solved`],
         ['25 building blocks', summary.solved >= 25, `${Math.min(summary.solved, 25)}/25 solved`],
-        ['Halfway there', summary.solved >= 50, `${Math.min(summary.solved, 50)}/50 solved`],
+        ['50 problems solved', summary.solved >= 50, `${Math.min(summary.solved, 50)}/50 solved`],
         ['Complete the library', summary.solved === problems.length, `${summary.solved}/${problems.length} solved`],
         ['Three-day rhythm', summary.best >= 3, `${Math.min(summary.best, 3)}/3 day best streak`],
         ['One-week rhythm', summary.best >= 7, `${Math.min(summary.best, 7)}/7 day best streak`],

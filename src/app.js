@@ -2,7 +2,8 @@ import { createStore, recordPractice, localDay } from './progress.mjs';
 import { mountProgressUI } from './progress-ui.js';
 import { initLanguage, confirmLocalized } from './i18n.js';
 import { mountEditor } from './editor.js';
-import { trackPractice, bindPracticeEntries } from './practice-analytics.mjs';
+import { trackPractice, bindPracticeEntries, trackPaddingLanding } from './practice-analytics.mjs';
+import { searchQuery, matchesSearch, normalizeSearch } from './site-search.mjs';
 bindPracticeEntries(document, window);
 initLanguage();
 const $ = selector => document.querySelector(selector);
@@ -19,28 +20,88 @@ for (const element of $$('[data-solved]')) {
   if (solved[element.dataset.solved]) { element.textContent = '✓'; element.classList.add('done'); }
 }
 if ($('#catalog-list')) {
+  const fields = Object.fromEntries([['q','#query'],['topic','#track-filter'],['level','#level-filter'],['progress','#progress-filter']].map(([key,selector])=>[key,$(selector)]));
+  const rows = $$('#catalog-list .problem-row').map(row => ({row, terms: normalizeSearch(row.dataset.title), number: Number(row.dataset.number), id: row.querySelector('[data-solved]').dataset.solved}));
   const filter = () => {
-    const query = ($('#query').value || '').toLowerCase().trim();
-    const track = $('#track-filter').value;
-    const difficulty = $('#level-filter').value;
-    const progress = $('#progress-filter')?.value || 'all';
+    const query = searchQuery(fields.q.value);
+    const track = fields.topic.value;
+    const difficulty = fields.level.value;
+    const progress = fields.progress.value;
     const completedNow = store.get('completed', {}) || {};
     let count = 0;
-    for (const row of $$('.problem-row')) {
-      const done = completedNow[row.querySelector('[data-solved]').dataset.solved] === true;
-      const visible = (!query || row.dataset.title.includes(query)) && (track === 'all' || row.dataset.track === track) && (difficulty === 'all' || row.dataset.level === difficulty) && (progress === 'all' || (progress === 'solved' ? done : !done));
+    for (const {row, terms, number, id} of rows) {
+      const done = completedNow[id] === true;
+      const visible = matchesSearch(query, number, terms) && (track === 'all' || row.dataset.track === track) && (difficulty === 'all' || row.dataset.level === difficulty) && (progress === 'all' || (progress === 'solved' ? done : !done));
       row.hidden = !visible;
       count += Number(visible);
     }
     $('#catalog-empty').hidden = count > 0;
+    $('#catalog-count').textContent = String(count);
   };
-  ['#query', '#track-filter', '#level-filter', '#progress-filter'].forEach(selector => $(selector)?.addEventListener('input', filter));
+  const syncFilters = () => {
+    const url = new URL(location.href);
+    for (const [key,field] of Object.entries(fields)) {
+      const value = field.value.trim();
+      if (value && value !== 'all') url.searchParams.set(key,value);
+      else url.searchParams.delete(key);
+    }
+    if (url.href !== location.href) history.replaceState(history.state,'',url);
+    for (const link of $$('[data-language]')) {
+      const target = new URL(link.href);
+      target.search = url.search;
+      link.href = target.href;
+    }
+    filter();
+  };
+  const restoreFilters = () => {
+    const params = new URLSearchParams(location.search);
+    for (const [key,field] of Object.entries(fields)) {
+      const value = params.get(key);
+      field.value = field === fields.q ? (value || '').slice(0,200)
+        : [...field.options].some(option=>option.value===value) ? value : 'all';
+    }
+    syncFilters();
+  };
+  for (const field of Object.values(fields)) field.addEventListener('input',event=>{if(!event.isComposing)syncFilters();});
+  fields.q.addEventListener('compositionend',syncFilters);
+  window.addEventListener('popstate',restoreFilters);
+  restoreFilters();
 }
 
 if ($('#challenge-json')) {
   const problem = JSON.parse($('#challenge-json').textContent);
-  const track = name => trackPractice(window, name, problem.id, document.documentElement.lang);
-  for (const link of $$('[data-next-practice]')) link.addEventListener('click', () => track('practice_next'));
+  const contextParams = new URLSearchParams(location.search);
+  const paddingQuiz = $('#padding-quiz');
+  const trial = paddingQuiz && contextParams.get('challenge') === 'padding-mask';
+  let trialGroup;
+  if (trial) {
+    const previous = store.get('padding-trial-group',null);
+    trialGroup = ['padding_direct','padding_quiz'].includes(previous) ? previous : Math.random() < .5 ? 'padding_direct' : 'padding_quiz';
+    if (trialGroup !== previous) store.set('padding-trial-group',trialGroup);
+    trackPaddingLanding(window,document.documentElement.lang,trialGroup);
+    for (const languageLink of $$('[data-language]')) {
+      const url = new URL(languageLink.href);
+      url.searchParams.set('challenge','padding-mask');
+      languageLink.href = url.href;
+    }
+  }
+  if (paddingQuiz && (trialGroup === 'padding_quiz' || !trial && location.hash === '#padding-quiz')) {
+    paddingQuiz.hidden = false;
+    const form = paddingQuiz.querySelector('form');
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      const match = new FormData(form).get('prediction') === '2';
+      const answer = paddingQuiz.querySelector('[data-padding-answer]');
+      answer.hidden = false;
+      paddingQuiz.querySelector('[data-padding-feedback]').textContent = match ? 'Correct. Padding gets about 67%.' : 'Padding gets about 67%.';
+    });
+  }
+  if (trial) {
+    $('[data-trial-next]').hidden = false;
+    $('.success-actions [data-next-practice]').hidden = true;
+  }
+  const track = name => trackPractice(window, name, problem.id, document.documentElement.lang, trialGroup);
+  for (const link of $$('[data-next-practice],[data-trial-next]')) link.addEventListener('click', () => track('practice_next'));
   const editor = $('#code-editor');
   const saved = $('#editor-save');
   const status = $('#status');
@@ -56,10 +117,33 @@ if ($('#challenge-json')) {
   const customCall = $('#custom-call');
   const customResult = $('#custom-result');
   const sampleCount = Math.min(2, problem.tests.length);
+  const draftPath = contextParams.has('set') || contextParams.has('concept')
+    ? {set: contextParams.get('set'), concept: contextParams.get('concept')}
+    : store.get('practice-context', {});
+  const draftContext = {set: draftPath?.set || null, concept: draftPath?.concept || null};
+  function rememberDraft(keep) {
+    const recent = store.get('recent-drafts', []);
+    const entries = Array.isArray(recent) ? recent : [];
+    const first = entries[0];
+    if (keep && first?.id === problem.id && first.set === draftContext.set && first.concept === draftContext.concept) return;
+    if (!keep && !entries.some(entry => entry?.id === problem.id)) return;
+    const others = entries.filter(entry => entry?.id !== problem.id);
+    store.set('recent-drafts', keep ? [{id: problem.id, ...draftContext}, ...others] : others);
+  }
+  const resizeToolbar = () => {
+    const keyboardOpen = document.activeElement === editor && window.visualViewport
+      && window.visualViewport.height < window.innerHeight * .8;
+    $('#editor-section').classList.toggle('keyboard-open',Boolean(keyboardOpen));
+  };
+  window.visualViewport?.addEventListener('resize',resizeToolbar);
+  editor.addEventListener('focus',resizeToolbar);
+  editor.addEventListener('blur',resizeToolbar);
   let worker = null;
   let loadingTimer = null;
   let executionTimer = null;
   let active = null;
+  let lastTest = null;
+  let lastExperiment = null;
   let sequence = 0;
   let hintIndex = 0;
 
@@ -69,12 +153,39 @@ if ($('#challenge-json')) {
   customCall.addEventListener('input', () => store.set('custom:' + problem.id, customCall.value));
   const updateCompletion = () => {
     completed.hidden = !store.get('completed', {})?.[problem.id];
-    if (!completed.hidden) completed.textContent = '✓ Solved locally';
+    if (!completed.hidden) completed.textContent = lastTest?.code !== undefined && lastTest.code !== editor.value
+      ? '✓ Previous submission passed' : '✓ Solved locally';
   };
+  function updateResultVersion() {
+    const pending = active?.mode !== 'custom' ? active : null;
+    const runningOldCode = pending && pending.code !== editor.value;
+    const stale = !pending && lastTest && lastTest.code !== editor.value;
+    const message = runningOldCode ? 'Testing the previous version · Current code not run'
+      : stale ? lastTest.passed ? 'Previous version passed · Current code not run' : 'Previous results · Current code not run'
+        : '';
+    const version = $('#result-version');
+    version.textContent = message;
+    version.hidden = !message;
+    results.hidden = Boolean(stale);
+    status.hidden = Boolean(stale);
+    if (lastTest) metrics.hidden = Boolean(stale || active);
+    note.hidden = Boolean(stale);
+    success.hidden = !lastTest?.accepted || Boolean(stale) || Boolean(active);
+    if (lastExperiment && (lastExperiment.code !== editor.value || lastExperiment.call !== customCall.value)) {
+      customResult.textContent = 'Inputs changed. Run the custom experiment again.';
+    }
+    updateCompletion();
+  }
   updateCompletion();
   window.addEventListener('storage', updateCompletion);
   window.addEventListener('fc-progress-change', updateCompletion);
-  editor.addEventListener('input', () => { success.hidden = true; const ok = store.set('draft:' + problem.id, editor.value); saved.textContent = ok ? 'Draft saved on this browser' : 'Draft not saved · Download a backup'; });
+  editor.addEventListener('input', () => {
+    const ok = store.set('draft:' + problem.id, editor.value);
+    rememberDraft(editor.value !== problem.starter);
+    saved.textContent = ok ? 'Draft saved on this browser' : 'Draft not saved · Download a backup';
+    updateResultVersion();
+  });
+  customCall.addEventListener('input', updateResultVersion);
   editor.addEventListener('keydown', event => {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       event.preventDefault();
@@ -85,9 +196,10 @@ if ($('#challenge-json')) {
     if (editor.value !== problem.starter && !confirmLocalized('Restore the original starter code? Your current draft will be replaced.')) return;
     editor.value = problem.starter;
     editorUI.refresh();
-    success.hidden = true;
     const ok = store.set('draft:' + problem.id, problem.starter);
+    rememberDraft(false);
     saved.textContent = ok ? 'Starter restored and saved' : 'Starter restored · Not saved · Download a backup';
+    updateResultVersion();
     editor.focus();
   });
   $('#reveal-hint').addEventListener('click', () => {
@@ -117,6 +229,7 @@ if ($('#challenge-json')) {
     clearTimers();
     active = null;
     setBusy(false);
+    updateResultVersion();
   }
   function fail(message, title = 'Unable to run', eventName = null) {
     if (eventName && active && active.mode !== 'custom') track(eventName);
@@ -141,11 +254,13 @@ if ($('#challenge-json')) {
     }
     note.classList.remove('run-warning');
   }
-  function renderResults(rows, mode, tests, elapsedMs) {
+  function renderResults(rows, {code, mode, tests}, elapsedMs) {
     const passing = rows.filter(item => item.pass).length;
+    const passed = rows.length > 0 && passing === rows.length;
+    lastTest = {code, passed, accepted: passed && mode === 'submit'};
     const previouslySolved = store.get('completed', {})?.[problem.id] === true;
     const firstImplementation = !Object.values(store.get('completed', {}) || {}).includes(true);
-    store.set('journey', recordPractice(store.get('journey', null), { id: problem.id, day: localDay(), accepted: rows.length > 0 && passing === rows.length && mode === 'submit' }));
+    store.set('journey', recordPractice(store.get('journey', null), { id: problem.id, day: localDay(), accepted: lastTest.accepted }));
     results.replaceChildren();
     const intro = document.createElement('div');
     intro.className = 'result-intro';
@@ -199,13 +314,13 @@ if ($('#challenge-json')) {
       details.append(body); results.append(details);
     }
     status.textContent = passing === rows.length ? `✓ ${passing}/${rows.length} passed` : `${passing}/${rows.length} passed`;
-    if (rows.length > 0 && passing === rows.length && mode === 'submit') {
+    if (lastTest.accepted) {
       track('practice_pass');
       Object.assign(solved, store.get('completed', {}) || {});
       solved[problem.id] = true;
       store.set('completed', solved);
+      if (editor.value === code) rememberDraft(false);
       updateCompletion();
-      success.hidden = false;
       $('#success-title').textContent = firstImplementation ? 'First implementation unlocked!' : previouslySolved ? 'Review complete' : 'Implementation complete';
       $('#success-message').textContent = 'All published tests passed. Explore the reasoning, then try the next related exercise.';
       note.textContent = 'Accepted by the complete local test suite. This is not a secure server-side submission.';
@@ -241,6 +356,7 @@ if ($('#challenge-json')) {
       } else if (data.type === 'error') {
         fail('Python runtime error: ' + data.error + '. Check your network and retry.', 'Runtime error', 'practice_runtime_failure');
       } else if (data.type === 'custom-result') {
+        lastExperiment = active;
         const result = data.result;
         customResult.replaceChildren();
         const caption = document.createElement('strong'); caption.textContent = result.pass ? 'Returned value' : 'Experiment error'; customResult.append(caption);
@@ -258,7 +374,7 @@ if ($('#challenge-json')) {
         const runningAt = active.runningAt || active.startedAt;
         metrics.hidden = false;
         metrics.textContent = `Python setup: ${((runningAt - active.startedAt) / 1000).toFixed(2)}s · Tests: ${((finishedAt - runningAt) / 1000).toFixed(2)}s`;
-        renderResults(data.results, active.mode, active.tests, finishedAt - runningAt);
+        renderResults(data.results, active, finishedAt - runningAt);
         finish();
       }
     };
@@ -286,14 +402,20 @@ if ($('#challenge-json')) {
     success.hidden = true;
     metrics.hidden = true;
     store.set('draft:' + problem.id, code);
-    if (mode === 'custom') { customResult.textContent = 'Running custom input…'; note.classList.remove('run-warning'); }
-    else resetResults(mode, tests);
-    active = { id: requestId, tests, mode, startedAt: performance.now() };
+    if (mode === 'custom') {
+      lastExperiment = null;
+      customResult.textContent = 'Running custom input…'; note.classList.remove('run-warning');
+    } else {
+      lastTest = null;
+      resetResults(mode, tests);
+    }
+    active = { id: requestId, tests, mode, code, call: customCall.value, startedAt: performance.now() };
     setBusy(true);
+    updateResultVersion();
     status.textContent = 'Preparing Python…';
     note.textContent = 'Local execution in your browser · No code sent to our server.';
     loadingTimer = setTimeout(() => fail('Could not load Python within 90 seconds. Check your internet connection or CDN access.', 'Load timeout', 'practice_runtime_failure'), 90000);
-    try { ensureWorker().postMessage({ type: 'run', requestId, code, tests, mode, call: customCall.value, functionName: problem.functionName }); }
+    try { ensureWorker().postMessage({ type: 'run', requestId, code, tests, mode, call: active.call, functionName: problem.functionName }); }
     catch (error) { fail('Unable to start Python: ' + error.message, 'Runtime blocked', 'practice_runtime_failure'); }
   }
   runSamples.addEventListener('click', () => execute('samples'));

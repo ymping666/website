@@ -10,6 +10,9 @@ import { translate } from '../src/locales/zh-ui.mjs';
 import {originalMathText} from '../src/lesson-notation.mjs';
 
 const base = siteBase(), chinese = await loadChinese();
+const catalog = await readFile(join(siteRoot,'zh','problems','index.html'),'utf8');
+const catalogKeywords = new Map([...catalog.matchAll(/data-number="(\d+)" data-title="([^"]*)"/g)]
+  .map(([,number,keywords])=>[Number(number),decodeHtml(keywords)]));
 const parseChallenge = html => JSON.parse(html.match(/id="challenge-json">([\s\S]*?)<\/script>/)[1]);
 assert.equal(translate('✓ 5/5 passed'), '✓ 5/5 通过');
 assert.equal(translate('Full local suite · 4 of 5 passed · 0.25s'), '完整本地测试 · 4/5 通过 · 0.25 秒');
@@ -33,7 +36,8 @@ for (const problem of problems) {
   assert.equal(decodeHtml(editorial.match(/<pre class="code-pre">([\s\S]*?)<\/pre>/)[1]), problem.solution, 'Unchanged reference implementation');
   assert.ok(zh.includes(`data-language="en" href="${base}problems/${problem.id}/"`));
   assert.ok(en.includes(`data-language="zh" href="${base}zh/problems/${problem.id}/"`));
-  const search = decodeHtml((await readFile(join(siteRoot,'zh','problems','index.html'),'utf8')).match(new RegExp('data-title="([^"]*)"[^>]*><span[^>]*data-solved="'+problem.id+'"'))[1]);
+  const search = catalogKeywords.get(problem.number);
+  assert.ok(search,problem.id+' listed in catalog');
   assert.ok(search.includes(problem.title.toLowerCase()) && search.includes(chinese.translate(problem.title)), 'Bilingual search keywords');
   for (const field of ['title','description','requirements','explanation','pitfall','hints','complexity']) {
     for (const text of [problem[field]].flat()) assert.notEqual(chinese.translate(text), text, `${problem.id}.${field} translated`);

@@ -9,6 +9,11 @@ let pairs=0;
 for(const locale of ['','zh/']) {
  for(const concept of concepts) {
   const html=await readFile(join(siteRoot,locale,'concepts',concept.slug,'index.html'),'utf8');
+  const entry=[...html.matchAll(/<a\b[^>]*(?:data-chapter-practice=|data-course-continue)[^>]*>/g)]
+    .find(([tag])=>/class="button primary/.test(tag));
+  assert.ok(entry,`${locale}${concept.slug}: primary practice entry`);
+  const entryHref=entry[0].match(/href="([^"]+)"/)[1];
+  assert.ok(concept.ids.some(id=>entryHref.startsWith(`${base}${locale}problems/${id}/`)),`${locale}${concept.slug}: primary entry is in this chapter`);
   for(const match of html.matchAll(/<div class="concept-exercise">([\s\S]*?)<\/div>/g)) {
    const fragment=match[1];
    const problem=fragment.match(/href="([^"]*\/problems\/([^/]+)\/[^" ]*)"/);

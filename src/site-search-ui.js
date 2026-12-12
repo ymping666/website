@@ -10,7 +10,7 @@ if (root) {
   const list = root.querySelector('#search-results');
   const more = root.querySelector('#search-more');
   const retry = root.querySelector('#search-retry');
-  const labels = { problem: text('Problem', '题目'), editorial: text('Solution', '题解'), concept: text('Concept', '知识点'), set: text('Practice set', '专题题单'), topic: text('Topic', '知识主题') };
+  const labels = { problem: text('Problem', '题目'), editorial: text('Solution', '题解'), lab: text('Lab', '实验'), concept: text('Concept', '知识点'), set: text('Practice set', '专题题单'), topic: text('Topic', '知识主题') };
   const base = new URL(root.dataset.searchIndex, location.href).pathname.replace(/assets\/search-index\.json$/, '');
   let indexPromise, revision = 0, visible = 30, timer;
   const load = () => indexPromise ||= fetch(root.dataset.searchIndex).then(response => {

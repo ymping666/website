@@ -32,3 +32,11 @@ Labs 事件附带 lab_id、content_language、run_mode。run_mode 的值为 expe
 ## 2026-11-20 的直接访问异常
 
 GA4 已观察到当天 96 次 Direct 会话。本轮 Cloudflare 控制台要求重新登录，因此尚未用边缘流量数据确认访问性质。待登录后，按同一时区对照当日请求时段、访问路径、国家、设备与可用的机器人分类。GA4 会话与 Cloudflare 请求采用不同口径，须分别记录。
+
+## 填充掩码入口试验
+
+推广同一个 [分流入口](https://tensordrill.com/problems/attention-key-padding-mask/?challenge=padding-mask)。同一浏览器在首次访问该链接时随机进入 `padding_direct` 或 `padding_quiz`，语言切换保留分组。常规题目链接仍直接进入练习。
+
+- 在 GA4 将 `experiment_group` 注册为事件级维度。用 `practice_entry` 中 `entry_point=padding_mask_trial` 的去重会话作为各组分母，用这些会话中收到第 98 题 `practice_results` 的会话作为分子。
+- 首次运行用户中，统计随后 7 天内另一天再次收到普通题 `practice_results` 的独立用户，等足 7 天再比较。两组都同时报告分子和分母。
+- 活动只发送固定分组、题目标识和已有事件参数。站内预测和代码内容留在浏览器。

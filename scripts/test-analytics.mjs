@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import vm from 'node:vm';
 import {measurementId, siteAnalytics} from './analytics.mjs';
 import {siteRoot, siteBase} from './config.mjs';
-import {trackPractice,trackLab} from '../src/practice-analytics.mjs';
+import {trackPractice,trackLab,trackPaddingLanding} from '../src/practice-analytics.mjs';
 
 const production = {origin:'https://tensordrill.com', base:'/', branch:'main'};
 const tag = siteAnalytics(production);
@@ -29,6 +29,17 @@ assert.deepEqual(calls[0][2],{problem_id:'stable-softmax',content_language:'zh',
 trackPractice(target,'practice_pass','user input with spaces','en');
 trackPractice(target,'unknown','stable-softmax','en');
 assert.equal(calls.length,7);
+trackPaddingLanding(target,'zh-CN','padding_quiz');
+trackPaddingLanding(target,'en','private input');
+trackPractice(target,'practice_results','attention-key-padding-mask','zh-CN','padding_quiz');
+trackPractice(target,'practice_results','attention-key-padding-mask','en','private input');
+assert.deepEqual(calls[7],['event','practice_entry',{
+  entry_point:'padding_mask_trial',exercise_id:'attention-key-padding-mask',content_language:'zh',
+  experiment_group:'padding_quiz',transport_type:'beacon'
+}]);
+assert.equal(calls[8][2].experiment_group,'padding_quiz');
+assert.equal(calls[9][2].experiment_group,undefined);
+assert.equal(calls.length,10);
 const labCalls=[];
 const labTarget={gtag:(...args)=>labCalls.push(args)};
 for(const name of ['lab_run','lab_results','lab_pass','lab_runtime_failure','lab_load_timeout','lab_execution_timeout','lab_stop'])trackLab(labTarget,name,'maze-debugging','zh-CN','regression');

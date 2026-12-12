@@ -2,17 +2,36 @@
 // No editor contents, test details, free-form input, or stored progress are sent.
 const events = new Set(['practice_run', 'practice_submit', 'practice_pass', 'practice_next', 'practice_results', 'practice_runtime_failure', 'practice_execution_timeout']);
 
-export function trackPractice(target, name, problemId, language) {
+const paddingGroups = new Set(['padding_direct','padding_quiz']);
+const experiment = group => paddingGroups.has(group) ? { experiment_group: group } : {};
+
+export function trackPractice(target, name, problemId, language, group) {
   if (!events.has(name) || typeof problemId !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(problemId)) return;
   if (typeof target?.gtag !== 'function') return;
   try {
     target.gtag('event', name, {
       problem_id: problemId,
       content_language: language === 'zh-CN' ? 'zh' : 'en',
+      ...experiment(group),
       transport_type: 'beacon'
     });
   } catch {
     // Analytics must never prevent a learner from using the workbench.
+  }
+}
+
+export function trackPaddingLanding(target, language, group) {
+  if (!paddingGroups.has(group) || typeof target?.gtag !== 'function') return;
+  try {
+    target.gtag('event', 'practice_entry', {
+      entry_point: 'padding_mask_trial',
+      exercise_id: 'attention-key-padding-mask',
+      content_language: language === 'zh-CN' ? 'zh' : 'en',
+      ...experiment(group),
+      transport_type: 'beacon'
+    });
+  } catch {
+    // The trial can still load without analytics.
   }
 }
 
