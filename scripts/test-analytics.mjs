@@ -40,6 +40,15 @@ assert.deepEqual(calls[7],['event','practice_entry',{
 assert.equal(calls[8][2].experiment_group,'padding_quiz');
 assert.equal(calls[9][2].experiment_group,undefined);
 assert.equal(calls.length,10);
+for (const stage of ['worker_start','worker_error','python_load','load_timeout','runtime']) {
+  trackPractice(target,'practice_runtime_failure','stable-softmax','en',null,stage);
+  assert.equal(calls.at(-1)[2].failure_stage,stage);
+}
+trackPractice(target,'practice_runtime_failure','stable-softmax','en',null,'raw exception details');
+assert.ok(!('failure_stage' in calls.at(-1)[2]));
+trackPractice(target,'practice_runtime_retry','stable-softmax','en',null,'runtime');
+assert.equal(calls.at(-1)[1],'practice_runtime_retry');
+assert.ok(!('failure_stage' in calls.at(-1)[2]));
 const labCalls=[];
 const labTarget={gtag:(...args)=>labCalls.push(args)};
 for(const name of ['lab_run','lab_results','lab_pass','lab_runtime_failure','lab_load_timeout','lab_execution_timeout','lab_stop'])trackLab(labTarget,name,'maze-debugging','zh-CN','regression');

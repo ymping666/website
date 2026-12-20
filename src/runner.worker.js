@@ -126,8 +126,10 @@ self.onmessage = async (event) => {
   const data = event.data;
   if (!data || data.type !== 'run') return;
   const { requestId, code, tests } = data;
+  let stage = 'python_load';
   try {
     const py = await getPython(requestId);
+    stage = 'runtime';
     if (!prepared) {
       await py.runPythonAsync(PYTHON_CASE_RUNNER);
       prepared = true;
@@ -152,6 +154,6 @@ self.onmessage = async (event) => {
     }
     self.postMessage({ type: 'results', requestId, results });
   } catch (error) {
-    self.postMessage({ type: 'error', requestId, error: String(error.message || error).slice(0, 900) });
+    self.postMessage({ type: 'error', requestId, stage, error: String(error.message || error).slice(0, 900) });
   }
 };

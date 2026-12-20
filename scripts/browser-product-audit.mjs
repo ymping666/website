@@ -15,6 +15,40 @@ try {
   for (const prefix of ['', 'zh/']) {
     const page=await browser.newPage();
     await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+    const exercises = [
+      ['', 1], ['cnn-max-pooling', 1], ['cnn-zero-padded-convolution', 0],
+      ['flow-conditional-velocity', 0], ['stable-softmax', 1], ['agent-exponential-backoff', 1]
+    ];
+    for (const [width,height] of [[390,844],[1280,850]]) {
+      await page.setViewportSize({width,height});
+      for (const [id,answer] of exercises) {
+        await page.goto(base+prefix+(id?'editorials/'+id+'/':''));
+        await page.evaluate(()=>{window.calls=[];window.gtag=(...args)=>window.calls.push(args);});
+        const options=page.locator('.check-options button'), explanation=page.locator('[data-explanation]');
+        assert.equal(await explanation.isVisible(),false);
+        await options.nth(1-answer).click();
+        assert.match(await explanation.innerText(),prefix?/再看一下/:/Not quite/);
+        await page.locator('[data-check-reset]').click();
+        assert.equal(await explanation.isVisible(),false);
+        assert.equal(await page.locator('.check-options [aria-pressed=true]').count(),0);
+        await options.nth(answer).press('Enter');
+        assert.match(await explanation.innerText(),prefix?/答对了/:/Correct/);
+        assert.deepEqual(await page.evaluate(()=>window.calls),[['event','quick_check_answer',{
+          exercise_id:id||'load-balancer-review',entry_point:id?'editorial_check':'home_check',
+          content_language:prefix?'zh':'en',transport_type:'beacon'
+        }]]);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),prefix+id+' overflow '+width);
+        if(process.env.CHECK_IMAGES) await page.screenshot({path:process.env.CHECK_IMAGES+'/'+(prefix?'zh':'en')+'-'+(id||'home')+'-'+width+'.png'});
+        if (!id) {
+          await page.locator('[data-practice-entry="home_quick_review"]').click();
+          await page.locator('#next-review[open] input').first().waitFor();
+          assert.ok(page.url().endsWith(prefix+'labs/load-balancer-review/#next-review'));
+          await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text;}}}));
+          await page.locator('#copy-review').click();
+          assert.equal(await page.evaluate(()=>window.copied),base+prefix+'labs/load-balancer-review/#quick-review');
+        }
+      }
+    }
     await page.addInitScript(()=>{
       window.Worker=class {
         postMessage(job){

@@ -2,12 +2,33 @@ import { createStore, recordPractice, localDay } from './progress.mjs';
 import { mountProgressUI } from './progress-ui.js';
 import { initLanguage, confirmLocalized } from './i18n.js';
 import { mountEditor } from './editor.js';
-import { trackPractice, bindPracticeEntries, trackPaddingLanding } from './practice-analytics.mjs';
+import { trackPractice, bindPracticeEntries, trackPaddingLanding, trackPrediction } from './practice-analytics.mjs';
 import { searchQuery, matchesSearch, normalizeSearch } from './site-search.mjs';
 bindPracticeEntries(document, window);
 initLanguage();
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
+const check = $('[data-check]');
+if (check) {
+  const choices = check.querySelectorAll('[data-correct]');
+  const explanation = $('[data-explanation]');
+  const actions = $('[data-check-actions]');
+  let answered = false;
+  const select = choice => {
+    for (const option of choices) option.setAttribute('aria-pressed', String(option === choice));
+    explanation.hidden = actions.hidden = !choice;
+    if (!choice) return;
+    explanation.querySelector('strong').textContent = choice.dataset.correct === 'true' ? 'Correct.' : 'Not quite.';
+    if (!answered) trackPrediction(window, check.dataset.check, document.documentElement.lang);
+    answered = true;
+  };
+  for (const choice of choices) choice.addEventListener('click', () => select(choice));
+  $('[data-check-reset]').addEventListener('click', () => {
+    select(null);
+    choices[0].focus();
+  });
+  check.hidden = false;
+}
 // Preserve v0.4/v0.5 user drafts and solved records after upgrades.
 const store = createStore(() => localStorage, () => window.dispatchEvent(new Event('fc-progress-change')));
 const initialSolved = store.get('completed', {});
@@ -100,7 +121,7 @@ if ($('#challenge-json')) {
     $('[data-trial-next]').hidden = false;
     $('.success-actions [data-next-practice]').hidden = true;
   }
-  const track = name => trackPractice(window, name, problem.id, document.documentElement.lang, trialGroup);
+  const track = (name, stage) => trackPractice(window, name, problem.id, document.documentElement.lang, trialGroup, stage);
   for (const link of $$('[data-next-practice],[data-trial-next]')) link.addEventListener('click', () => track('practice_next'));
   const editor = $('#code-editor');
   const saved = $('#editor-save');
@@ -110,6 +131,8 @@ if ($('#challenge-json')) {
   const runSamples = $('#run-samples');
   const submit = $('#submit-solution');
   const stop = $('#stop-execution');
+  const retry = $('#retry-runtime');
+  let retryMode = null;
   const completed = $('#completion-indicator');
   const success = $('#success-panel');
   const metrics = $('#runtime-metrics');
@@ -194,6 +217,8 @@ if ($('#challenge-json')) {
   });
   $('#reset-code').addEventListener('click', () => {
     if (editor.value !== problem.starter && !confirmLocalized('Restore the original starter code? Your current draft will be replaced.')) return;
+    retry.hidden = true;
+    retryMode = null;
     editor.value = problem.starter;
     editorUI.refresh();
     const ok = store.set('draft:' + problem.id, problem.starter);
@@ -231,8 +256,14 @@ if ($('#challenge-json')) {
     setBusy(false);
     updateResultVersion();
   }
-  function fail(message, title = 'Unable to run', eventName = null) {
-    if (eventName && active && active.mode !== 'custom') track(eventName);
+  function fail(message, title = 'Unable to run', eventName = null, stage) {
+    if (!active) return;
+    if (eventName && active.mode !== 'custom') track(eventName, stage);
+    if (eventName === 'practice_runtime_failure') {
+      retryMode = active.mode;
+      retry.textContent = {samples:'Retry samples', submit:'Retry submission', custom:'Retry custom input'}[retryMode];
+      retry.hidden = false;
+    }
     if (active?.mode === 'custom') customResult.textContent = title;
     terminate(); finish();
     status.textContent = title;
@@ -354,7 +385,11 @@ if ($('#challenge-json')) {
         clearTimeout(executionTimer);
         executionTimer = setTimeout(() => fail('No test completed within 15 seconds. The Python worker was stopped.', 'Time limit exceeded', 'practice_execution_timeout'), 15000);
       } else if (data.type === 'error') {
-        fail('Python runtime error: ' + data.error + '. Check your network and retry.', 'Runtime error', 'practice_runtime_failure');
+        if (data.stage === 'python_load') {
+          fail('Python could not download or initialize. Check your connection and retry with your current code.', 'Python unavailable', 'practice_runtime_failure', 'python_load');
+        } else {
+          fail('Python stopped unexpectedly. Retry with your current code in a fresh environment.', 'Runtime error', 'practice_runtime_failure', 'runtime');
+        }
       } else if (data.type === 'custom-result') {
         lastExperiment = active;
         const result = data.result;
@@ -378,11 +413,18 @@ if ($('#challenge-json')) {
         finish();
       }
     };
-    worker.onerror = () => fail('Python worker could not load. Your browser or network may block the Pyodide CDN.', 'Runtime blocked', 'practice_runtime_failure');
+    const current = worker;
+    worker.onerror = () => {
+      if (worker !== current) return;
+      if (!active) { terminate(); return; }
+      fail('The Python worker stopped. Check your browser settings and retry.', 'Runtime blocked', 'practice_runtime_failure', 'worker_error');
+    };
     return worker;
   }
-  function execute(mode) {
+  function execute(mode, isRetry = false) {
     if (active) return;
+    retryMode = null;
+    retry.hidden = true;
     if (problem.id === 'stable-softmax' && editor.value.trim() === problem.starter.trim()) {
       const message = 'Replace pass with your Softmax implementation, then run the code.';
       if (mode === 'custom') customResult.textContent = message;
@@ -393,6 +435,7 @@ if ($('#challenge-json')) {
       editor.focus();
       return;
     }
+    if (isRetry && mode !== 'custom') track('practice_runtime_retry');
     if (mode === 'samples') track('practice_run');
     if (mode === 'submit') track('practice_submit');
     const tests = mode === 'custom' ? [] : mode === 'submit' ? problem.tests : problem.tests.slice(0, sampleCount);
@@ -414,10 +457,11 @@ if ($('#challenge-json')) {
     updateResultVersion();
     status.textContent = 'Preparing Python…';
     note.textContent = 'Local execution in your browser · No code sent to our server.';
-    loadingTimer = setTimeout(() => fail('Could not load Python within 90 seconds. Check your internet connection or CDN access.', 'Load timeout', 'practice_runtime_failure'), 90000);
+    loadingTimer = setTimeout(() => fail('Could not load Python within 90 seconds. Check your internet connection or CDN access.', 'Load timeout', 'practice_runtime_failure', 'load_timeout'), 90000);
     try { ensureWorker().postMessage({ type: 'run', requestId, code, tests, mode, call: active.call, functionName: problem.functionName }); }
-    catch (error) { fail('Unable to start Python: ' + error.message, 'Runtime blocked', 'practice_runtime_failure'); }
+    catch { fail('The browser could not start the Python worker. Check your browser settings and retry.', 'Runtime blocked', 'practice_runtime_failure', 'worker_start'); }
   }
+  retry.addEventListener('click', () => { if (retryMode) execute(retryMode, true); });
   runSamples.addEventListener('click', () => execute('samples'));
   submit.addEventListener('click', () => execute('submit'));
   runCustom.addEventListener('click', () => execute('custom'));

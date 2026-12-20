@@ -51,6 +51,10 @@ try {
     for(const [path,selector,entry,id] of [
       ['', '[data-practice-entry="home_starter"]','home_starter','stable-softmax'],
       ['', '[data-practice-entry="home_labs"]','home_labs','labs'],
+      ['editorials/cnn-max-pooling/','.button-row a[href*="/problems/cnn-max-pooling/"]','editorial','cnn-max-pooling'],
+      ['practice-sets/agent-execution-reliability/','.practice-step a','practice_set','tool-call-parser'],
+      ['tracks/agent-engineering/','.button-row a','topic','tool-call-parser'],
+      ['concepts/attention-padding-masks/','[data-chapter-practice]','concept','attention-causal-mask'],
       ['labs/','[data-practice-entry="labs_starter"]','labs_starter','maze-debugging'],
       ['labs/','[data-practice-entry="labs_catalog"]','labs_catalog','maze-debugging'],
       ['labs/','[data-practice-entry="labs_quick_review"]','labs_quick_review','load-balancer-review'],

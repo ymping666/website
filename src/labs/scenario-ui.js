@@ -133,6 +133,29 @@ if(state.transfer)document.querySelector(`[name="transfer"][value="${item.transf
 
 let worker=null,active=null,serial=0,timer=null;
 const quickForms=document.querySelectorAll('[data-quick-case]');
+function openNextReview(){
+  const next=$('next-review');
+  if(next && location.hash==='#next-review'){
+    next.open=true;
+    next.scrollIntoView({block:'start'});
+  }
+}
+openNextReview();
+window.addEventListener('hashchange',openNextReview);
+const copyReview=$('copy-review');
+if(copyReview){
+  copyReview.hidden=false;
+  copyReview.addEventListener('click',async()=>{
+    const url=location.origin+location.pathname+'#quick-review';
+    const feedback=$('copy-review-status');
+    try {
+      await navigator.clipboard.writeText(url);
+      feedback.textContent=t('Link copied','链接已复制');
+    } catch {
+      feedback.textContent=url;
+    }
+  });
+}
 let sawQuickCounterexample=false;
 const buttons=['run-experiment','run-all','load-partial','load-reference','restore','undo-load'];
 function busy(value){[...buttons,'restart','confirm-restart'].forEach(id=>$(id).disabled=value);document.querySelectorAll('[data-phase]').forEach(b=>b.disabled=value);$('scenario-code').readOnly=value;$('experiment-input').readOnly=value;$('example-select').disabled=value;

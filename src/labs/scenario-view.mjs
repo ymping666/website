@@ -52,10 +52,14 @@ function renderQuickReview(item, t) {
   return `<section id="quick-review" class="lab-card quick-review" aria-labelledby="quick-review-title">
     <h2 id="quick-review-title">${t('Would you approve this AI patch?','你会批准这个 AI 补丁吗？')}</h2>
     ${round('equal', t('A server finishes at second 2, just as a new request arrives. The AI patch changed <code>&lt;=</code> to <code>&lt;</code> and passed the ordinary samples.', '一台服务器在第 2 秒刚好完成任务，新请求也在第 2 秒到达。AI 补丁把 <code>&lt;=</code> 改成了 <code>&lt;</code>，普通样例全部通过。'), t('What will the patch do with the new request?', '这个补丁会怎样处理新请求？'), [[t('Assign it','接单'),0],[t('Drop it','丢弃'),-1]])}
-    <details><summary>${t('Next case · Is fixing the comparison enough?','下一关：只改比较符够吗？')}</summary>
+    <details id="next-review"><summary>${t('Next case · Is fixing the comparison enough?','下一关：只改比较符够吗？')}</summary>
       ${round('all-release', t('Servers 0 and 1 finish at seconds 5 and 3. A request arrives at second 6. The revised patch restores <code>&lt;=</code> but still releases at most one server.', '服务器 0 和 1 分别在第 5 秒和第 3 秒完成任务。新请求在第 6 秒到达。修改后的补丁恢复了 <code>&lt;=</code>，每次仍只释放一台服务器。'), t('Which server will the revised patch choose?', '修改后的补丁会选哪台服务器？'), [[t('Server 0','服务器 0'),0],[t('Server 1','服务器 1'),1]])}
     </details>
-    <a href="#practice-steps">${t('Continue to the full repair →','继续完成修复 →')}</a>
+    <div class="experiment-actions">
+      <a href="#practice-steps">${t('Continue to the full repair →','继续完成修复 →')}</a>
+      <button type="button" class="text-btn" id="copy-review" hidden>${t('Copy challenge link','复制挑战链接')}</button>
+      <span id="copy-review-status" role="status"></span>
+    </div>
   </section>`;
 }
 

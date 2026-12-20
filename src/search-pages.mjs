@@ -1,5 +1,23 @@
 // Search entry points reuse published routes and accurately describe their exercise scope.
 export const searchPages = {
+  '/editorials/cnn-max-pooling/': {
+    title: ['2×2 Max Pooling in Python — Stride 2 and Odd Sizes', 'Python 实现 2×2 最大池化与奇数边界处理'],
+    description: ['Trace a 2×2 max pooling window, predict the output, then implement stride 2 in Python. See which rows and columns are skipped for odd image sizes.', '先预测 2×2 最大池化的输出，再用 Python 实现步幅为 2 的池化。结合图解和测试，检查奇数尺寸图像边缘的处理方式。'],
+    heading: ['2×2 max pooling in Python', '用 Python 实现 2×2 最大池化'],
+    intro: ['Move the window two pixels at a time. Each full window contributes one value to the output. What happens at an incomplete edge?', '每次移动两个像素，每个完整窗口输出一个值。图像边缘凑不满一个窗口时，该怎么处理？']
+  },
+  '/editorials/cnn-zero-padded-convolution/': {
+    title: ['Zero Padding in 2D Convolution — Python Example', '二维卷积中的零填充与 Python 实现'],
+    description: ['Calculate a corner pixel with zero padding. Follow the kernel across the image, then implement same-size 2D cross-correlation in Python with tests.', '从左上角像素开始计算零填充卷积，观察卷积核移出图像时如何补零，再用 Python 实现保持输入尺寸的二维互相关并运行测试。'],
+    heading: ['Zero padding in 2D convolution', '二维卷积如何补零'],
+    intro: ['Center the kernel on each pixel and treat positions outside the image as zero. This CNN operation uses cross-correlation, so the kernel keeps its orientation.', '将卷积核中心对准每个像素，超出图像的位置按零处理。这里使用 CNN 中常见的互相关运算，卷积核保持原方向。']
+  },
+  '/editorials/flow-conditional-velocity/': {
+    title: ['Flow Matching Velocity Target — Linear Path in Python', 'Flow Matching 直线路径的目标速度与 Python 实现'],
+    description: ['Derive the velocity target for a linear Flow Matching path. Compare position and velocity on a two-coordinate example, then test your Python implementation.', '以二维向量为例，推导 Flow Matching 直线路径的目标速度，区分路径上的位置和速度，再用 Python 实现并测试。'],
+    heading: ['The velocity target in Flow Matching', 'Flow Matching 的目标速度'],
+    intro: ['On a linear path, position changes with time while velocity stays constant. Try the two-coordinate example before taking the derivative.', '沿直线路径匀速运动时，位置随时间变化，速度保持不变。求导之前，先用二维向量试算一次。']
+  },
   '/editorials/agent-exponential-backoff/': {
     title: ['Exponential Backoff in Python — Capped Retries & Reset', 'Python 指数退避：延迟上限与成功重置'],
     description: ['Implement exponential backoff in Python. Double retry delays up to a cap, reset after success, and explore a visual example with tested code.', '用 Python 实现有上限的指数退避：连续失败时延迟翻倍，成功后重置。查看数值示例、交互式轨迹、完整代码和边界测试，再进入浏览器练习。'],

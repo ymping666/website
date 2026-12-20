@@ -608,3 +608,34 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
 .padding-quiz-bar span { background: #8ca6b7; }
 .padding-quiz-bar span:nth-child(2) { background: #c46c38; }
 .padding-quiz-bar span:last-child { background: #257d73; }
+
+.quick-check {
+  min-width: 0; padding: clamp(16px, 2vw, 24px); border: 1px solid #bfded5;
+  background: #f3faf7; border-radius: 14px; color: #193e35;
+}
+.editorial .quick-check { max-width: 660px; margin: 20px 0 12px; }
+.check-label { color: #11694f; letter-spacing: .09em; font-size: 12px; font-weight: 700; }
+.quick-check #check-question { font-size: 16px; font-weight: 600; line-height: 1.5; margin: 9px 0 14px; }
+.quick-check code {
+  display: block; padding: 12px 14px; border-radius: 7px; background: #18342f; color: #e0faf1;
+  font: 14px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.check-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.check-options button {
+  min-height: 44px; background: white; border: 1px solid #81b4a5; color: #115642;
+  font: inherit; font-size: 15px; font-weight: 600; border-radius: 7px; cursor: pointer;
+}
+.check-options button:hover { background: #dff2eb; }
+.check-options [aria-pressed=true] { background: #11694f; color: white; border-color: #11694f; }
+.check-options [aria-pressed=true][data-correct=false] { background: #91451e; border-color: #91451e; }
+.quick-check :focus-visible { outline: 3px solid #3165ae; outline-offset: 3px; }
+.quick-check [data-explanation] { margin: 12px 0 0; font-size: 14px; line-height: 1.55; }
+[data-check-actions] { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; margin-top: 8px; }
+[data-check-actions] a { color: #11694f; font-size: 14px; font-weight: 650; text-decoration: underline; }
+[data-check-reset] { margin-left: auto; min-height: 32px; }
+@media (max-width: 650px) {
+  .home-hero { padding-top: 22px; gap: 15px; }
+  .home-hero h1 { font-size: 33px; margin: 10px 0 12px; text-wrap: balance; }
+  .home-hero .button-row { margin: 14px 0; }
+  .quick-check code { font-size: 13px; padding: 10px; }
+}
