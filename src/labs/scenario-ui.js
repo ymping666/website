@@ -28,7 +28,11 @@ function element(tag,text='',cls=''){const el=document.createElement(tag);el.tex
 function showPane(pane,scroll=true){
   state.pane=pane;
   for(let i=0;i<3;i++){$('pane-'+i).hidden=i!==pane;const button=document.querySelector(`[data-pane="${i}"]`);if(i===pane)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current');}
-  if(scroll){document.querySelector('.lab-heading').scrollIntoView({block:'start'});const heading=$('pane-'+pane).querySelector('h2');heading.tabIndex=-1;heading.focus({preventScroll:true});}
+  if(scroll){
+    const target=$('quick-review') ? $('practice-steps') : document.querySelector('.lab-heading');
+    target.scrollIntoView({block:'start'});
+    const heading=$('pane-'+pane).querySelector('h2');heading.tabIndex=-1;heading.focus({preventScroll:true});
+  }
   save();
 }
 function checklist(){
@@ -99,12 +103,26 @@ function visualize(input,host,output){
   }else if(item.id==='load-balancer-review'){
     host.append(element('p',`k = ${input.k} · `+t('No queuing · lowest available ID','不排队 · 选择最小空闲 ID'),'visual-caption'));
     const table=element('table','','timeline'),head=element('thead'),hr=element('tr');
-    const headers=['#',t('Arrival','到达'),t('Duration','时长'),t('Interval / end','占用区间 / 结束')];if(output!==undefined)headers.push(t('Assigned ID','分配 ID'));
+    const inputOnly=output===undefined;
+    const headers=['#',t('Arrival','到达'),t('Duration','时长'),inputOnly?t('If accepted','若接单'):t('Occupied','占用区间')];if(!inputOnly)headers.push(t('Assigned ID','分配 ID'));
     headers.forEach(label=>hr.append(element('th',label)));head.append(hr);table.append(head);const body=element('tbody');
     const end=Math.max(1,...input.requests.map(([a,d])=>a+d));
-    input.requests.forEach(([a,d],i)=>{const row=element('tr');[i,a,d].forEach(v=>row.append(element('td',String(v))));const period=element('td',`[${a}, ${a+d})`);const track=element('div','','time-track');const bar=element('span','','time-bar');bar.style.width=`${d/end*100}%`;bar.style.marginLeft=`${a/end*100}%`;if(Array.isArray(output)&&output[i]===-1)bar.classList.add('dropped');track.append(bar);period.append(track);row.append(period);if(output!==undefined)row.append(element('td',Array.isArray(output)?String(output[i]??'?'):'?'));body.append(row);});table.append(body);host.append(table);
+    input.requests.forEach(([a,d],i)=>{
+      const row=element('tr');[i,a,d].forEach(v=>row.append(element('td',String(v))));
+      const assigned=Array.isArray(output)?output[i]:undefined;
+      const period=element('td');
+      if(inputOnly || (Number.isInteger(assigned) && assigned>=0 && assigned<input.k)){
+        period.textContent=`[${a}, ${a+d})`;
+        const track=element('div','','time-track'),bar=element('span','','time-bar');
+        bar.style.width=`${d/end*100}%`;bar.style.marginLeft=`${a/end*100}%`;
+        track.append(bar);period.append(track);
+      }else period.textContent=assigned===-1?t('Dropped','已丢弃'):'?';
+      row.append(period);if(!inputOnly)row.append(element('td',String(assigned??'?')));body.append(row);
+    });table.append(body);host.append(table);
     if(!input.requests.length)host.append(element('p',t('No requests.','没有请求。'),'visual-caption'));
-    host.append(element('p',t('Intervals show the occupied period if accepted. End time itself is available. Dropped requests occupy no interval.','区间表示请求被接受时的占用时间；结束时刻已可复用。丢弃的请求不占用服务器。'),'visual-caption'));
+    host.append(element('p',inputOnly
+      ? t('Dashed bars show potential windows only. Run the code to see which requests get a server.','虚线条仅表示接单后可能占用的时间。运行代码后查看哪些请求分到了服务器。')
+      : t('A server is free at the end of its interval. Dropped requests (−1) occupy no time.','区间结束时服务器即可复用。丢弃的请求（−1）不占用服务器。'),'visual-caption'));
   }else if(item.id==='canvas-history'){
     const shapes=output===undefined?input.initial:Array.isArray(output?.shapes)?output.shapes:[];
     canvasView(shapes,host);

@@ -35,7 +35,13 @@ const initialSolved = store.get('completed', {});
 const solved = initialSolved && typeof initialSolved === 'object' && !Array.isArray(initialSolved) ? initialSolved : {};
 mountProgressUI(store).catch(() => {
   const route = $('#practice-route[aria-busy]');
-  if (route) { route.removeAttribute('aria-busy'); route.querySelector('.route-title').textContent = document.documentElement.lang === 'zh-CN' ? '专题加载失败，请刷新重试。' : 'Unable to load the practice path. Reload to retry.'; }
+  if (route) { route.removeAttribute('aria-busy'); route.querySelector('.route-position').textContent = document.documentElement.lang === 'zh-CN' ? '专题加载失败，请刷新重试。' : 'Unable to load the practice path. Reload to retry.'; }
+  const dashboard = $('.progress-page');
+  if (dashboard) {
+    dashboard.dataset.progressState = 'error';
+    $('#today-status').textContent = 'Unable to load progress. Reload to retry.';
+    $('#calendar-range').textContent = '—';
+  }
   const notice = $('#global-storage-notice');
   if (notice) { notice.hidden = false; notice.textContent = 'The progress dashboard could not load. Your saved drafts are still available; reload to retry.'; }
 });

@@ -218,4 +218,5 @@ export async function mountProgressUI(store) {
   // Refresh across midnight even if the dashboard stays open.
   setInterval(() => { if (!document.hidden) refresh(); }, 60000);
   refresh();
+  $('.progress-page')?.removeAttribute('data-progress-state');
 }

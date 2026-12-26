@@ -4,7 +4,7 @@ import {once} from 'node:events';
 import {siteBase} from './config.mjs';
 import {concepts} from '../src/concepts.mjs';
 import {problems} from '../src/problems.mjs';
-import {PREFIX} from '../src/progress.mjs';
+import {PREFIX,localDay,recordPractice} from '../src/progress.mjs';
 
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const server=process.env.TEST_URL?null:spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,PORT:'0'},stdio:['ignore','pipe','inherit']});
@@ -13,6 +13,41 @@ try {
   const base=process.env.TEST_URL || 'http://127.0.0.1:'+String((await once(server.stdout,'data'))[0]).match(/localhost:(\d+)/)[1]+siteBase();
   browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});
   for (const prefix of ['', 'zh/']) {
+    // Keep the catalog pending so the first paint is observable even on fast machines.
+    const probe=await browser.newPage({reducedMotion:'reduce'});
+    await probe.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+    await probe.goto(base+prefix+'progress/');
+    await probe.locator('#activity-calendar li').first().waitFor();
+    assert.equal(await probe.locator('#solved-total').innerText(),'0');
+    const id='stable-softmax';
+    await probe.evaluate(({key,id,journey})=>{
+      localStorage.setItem(key+'completed',JSON.stringify({[id]:true}));
+      localStorage.setItem(key+'journey',JSON.stringify(journey));
+    },{key:PREFIX,id,journey:recordPractice(null,{id,day:localDay(),accepted:true})});
+    for (const width of [1366,410]) {
+      await probe.setViewportSize({width,height:850});
+      for (const path of ['progress/','problems/linear-dynamics-rollout/','problems/diffusion-forward-sampling/?concept=generative-models','problems/stable-softmax/?set=attention-from-scratch']) {
+        let release;
+        const pending=new Promise(resolve=>{release=resolve;});
+        await probe.route('**/assets/catalog*.json',async route=>{await pending;await route.continue();},{times:1});
+        await probe.goto(base+prefix+path);
+        if(path==='progress/'){
+          assert.deepEqual(await probe.locator('.progress-stats strong').allTextContents(),['—','—','—','—']);
+          assert.match(await probe.locator('#today-status').innerText(),prefix?/正在加载/:/Loading/);
+          release();
+          await probe.locator('#activity-calendar .active-day').waitFor();
+          assert.deepEqual(await probe.locator('.progress-stats strong').allTextContents(),['1','1','1','1/7']);
+        }else{
+          const positions=()=>probe.locator('#problem-description,#run-samples,#code-editor').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().top));
+          await probe.locator('#run-samples:enabled').waitFor();
+          const start=await positions();
+          release();
+          await probe.locator('#practice-route summary').waitFor();
+          assert.deepEqual(await positions(),start,path+' moved after catalog load');
+        }
+      }
+    }
+    await probe.close();
     const page=await browser.newPage();
     await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
     const exercises = [
@@ -46,6 +81,10 @@ try {
           await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text;}}}));
           await page.locator('#copy-review').click();
           assert.equal(await page.evaluate(()=>window.copied),base+prefix+'labs/load-balancer-review/#quick-review');
+          await page.locator('[data-pane="0"]').click();
+          await page.locator('[data-go="1"]').click();
+          await page.waitForFunction(()=>Math.abs(document.querySelector('#practice-steps').getBoundingClientRect().top)<2);
+          assert.ok((await page.locator('#scenario-code').boundingBox()).y<height/2);
         }
       }
     }
@@ -106,6 +145,7 @@ try {
     assert.match(await page.locator('#resume-practice').getAttribute('href'),/set=attention-from-scratch/);
     assert.equal(await page.locator('#practice-streak').innerText(),'0');
     await page.locator('#resume-practice').click();
+    await page.waitForURL(base+prefix+'problems/foundation-matmul/?set=attention-from-scratch');
     await page.waitForFunction(code=>document.querySelector('#code-editor').value===code,problem.solution);
     await submit.click();
     const wrong=problem.starter.split('\n')[0]+'\n    return 0';
