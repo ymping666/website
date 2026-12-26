@@ -639,3 +639,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
   .home-hero .button-row { margin: 14px 0; }
   .quick-check code { font-size: 13px; padding: 10px; }
 }
+
+/* Match the collapsed path height while its index loads. */
+.route-loading-line{margin-top:7px}
+.code-editor::placeholder{color:#c1cbd5;opacity:1}

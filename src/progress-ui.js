@@ -84,7 +84,7 @@ export async function mountProgressUI(store) {
       const route = $('#practice-route');
       if (route && group) {
         const expanded = route.querySelector('details')?.open || false;
-        route.hidden = false; route.replaceChildren();
+        route.hidden = false; route.removeAttribute('aria-busy'); route.replaceChildren();
         const position = group.ids.indexOf(currentId) + 1;
         route.append(link(group.title, `${context.set ? 'practice-sets' : 'concepts'}/${group.slug}/`, 'route-title'));
         route.append(node('span', `Step ${position} of ${group.ids.length}`, 'route-position'));

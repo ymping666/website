@@ -34,6 +34,8 @@ const store = createStore(() => localStorage, () => window.dispatchEvent(new Eve
 const initialSolved = store.get('completed', {});
 const solved = initialSolved && typeof initialSolved === 'object' && !Array.isArray(initialSolved) ? initialSolved : {};
 mountProgressUI(store).catch(() => {
+  const route = $('#practice-route[aria-busy]');
+  if (route) { route.removeAttribute('aria-busy'); route.querySelector('.route-title').textContent = document.documentElement.lang === 'zh-CN' ? '专题加载失败，请刷新重试。' : 'Unable to load the practice path. Reload to retry.'; }
   const notice = $('#global-storage-notice');
   if (notice) { notice.hidden = false; notice.textContent = 'The progress dashboard could not load. Your saved drafts are still available; reload to retry.'; }
 });
@@ -466,5 +468,6 @@ if ($('#challenge-json')) {
   submit.addEventListener('click', () => execute('submit'));
   runCustom.addEventListener('click', () => execute('custom'));
   stop.addEventListener('click', () => { if (!active) return; if (active.mode === 'custom') customResult.textContent = 'Stopped'; terminate(); finish(); status.textContent = 'Stopped'; note.textContent = 'Execution stopped; the Python runtime will reload on the next run.'; });
+  editor.disabled = runSamples.disabled = submit.disabled = false;
   window.addEventListener('pagehide', terminate, { once: true });
 }
